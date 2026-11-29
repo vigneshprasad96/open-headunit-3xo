@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wireless Apple CarPlay: the CarPlay tab's wireless rows, the iPhone pairing dialog and the head-unit check. -->
+<resources>
+    <string name="cpw_wireless">Wireless CarPlay</string>
+    <string name="cpw_wireless_desc">Connect the iPhone without a cable, over the unit\'s Android Bluetooth and Wi-Fi. A plugged-in iPhone still uses USB.</string>
+    <string name="cpw_how_to_connect_value">Wireless: get in with the iPhone\'s Bluetooth and Wi-Fi on; CarPlay starts by itself, or tap the CarPlay tile. The first time, allow the permissions it asks for and tap Use CarPlay on the iPhone. Plugging in the cable switches to USB.</string>
+    <string name="cpw_choose_iphone_first">Choose the iPhone for wireless CarPlay in Settings › Apple CarPlay</string>
+
+    <string name="cpw_iphone">iPhone</string>
+    <string name="cpw_iphone_none">Not chosen: tap to pair or choose</string>
+    <string name="cpw_iphone_unpaired">%1$s (no longer paired: tap to pair again)</string>
+
+    <string name="cpw_wifi">Wi-Fi for CarPlay</string>
+    <string name="cpw_wifi_direct">Wi-Fi Direct (recommended)</string>
+    <string name="cpw_wifi_hotspot">Car hotspot</string>
+    <string name="cpw_hotspot">Car hotspot name and password</string>
+    <string name="cpw_hotspot_not_set">Not set: tap to enter them</string>
+    <string name="cpw_hotspot_help">Enter them exactly as set in the unit\'s hotspot settings. Use an English name: some iPhones do not find others.</string>
+    <string name="cpw_hotspot_name">Hotspot name</string>
+    <string name="cpw_hotspot_password">Password (8 to 63 characters)</string>
+    <string name="cpw_hotspot_open_settings">Hotspot settings</string>
+    <string name="cpw_hotspot_no_settings">This unit has no hotspot settings screen apps can open</string>
+    <string name="cpw_hotspot_name_warning">Saved. The name has non-English characters: if the iPhone does not join, rename the hotspot in English.</string>
+    <string name="cpw_hotspot_start">Turn the hotspot on by itself</string>
+    <string name="cpw_hotspot_start_desc">CarPlay switches the car hotspot on when it starts. Needs Modify system settings for this app.</string>
+    <string name="cpw_hotspot_allow">Allow Modify system settings for Open Headunit, then go back</string>
+    <string name="cpw_save">Save</string>
+
+    <string name="cpw_auto_start">Start by itself</string>
+    <string name="cpw_auto_start_desc">CarPlay opens when the iPhone\'s Bluetooth connects to the unit, as when you start the car.</string>
+    <string name="cpw_music_buffer">Music buffer (wireless)</string>
+
+    <string name="cpw_check">Check this head unit</string>
+    <string name="cpw_check_desc">Tests Android\'s Bluetooth, the iPhone and the Wi-Fi for wireless CarPlay, and says what is missing.</string>
+    <string name="cpw_check_running">Checking Bluetooth, the iPhone and Wi-Fi. With the iPhone near and its Bluetooth on, this takes up to half a minute…</string>
+    <string name="cpw_check_close">Close</string>
+    <string name="cpw_check_crashed">The check stopped: %1$s</string>
+
+    <string name="cpw_check_identity">CarPlay identity</string>
+    <string name="cpw_check_identity_ok">In this build.</string>
+    <string name="cpw_check_identity_missing">Missing from this build, so no iPhone can start CarPlay, wired or wireless. See carplay/README.md.</string>
+
+    <string name="cpw_check_bluetooth">Android Bluetooth</string>
+    <string name="cpw_check_bluetooth_none">Android has no Bluetooth of its own on this unit. The car\'s Bluetooth is a separate module apps cannot use, so wireless CarPlay cannot start here. Use the cable, or a wireless CarPlay adapter in the USB port.</string>
+    <string name="cpw_check_bluetooth_on">On. On the iPhone it shows as “%1$s”.</string>
+    <string name="cpw_check_bluetooth_off">Off. Pair an iPhone (iPhone row) to turn it on, or turn it on in Android\'s settings.</string>
+
+    <string name="cpw_check_sockets">Bluetooth connections</string>
+    <string name="cpw_check_sockets_ok">Apps can open Bluetooth connections.</string>
+    <string name="cpw_check_sockets_missing">Android\'s Bluetooth on this unit cannot open connections for apps (it has no socket manager). Wireless CarPlay cannot start here. Use the cable, or a wireless CarPlay adapter.</string>
+    <string name="cpw_check_sockets_error">Opening a Bluetooth connection failed: %1$s</string>
+
+    <string name="cpw_check_iphone">iPhone on Android Bluetooth</string>
+    <string name="cpw_check_iphone_chosen">%1$s is paired and chosen.</string>
+    <string name="cpw_check_iphone_chosen_connected">%1$s is paired, chosen and connected now.</string>
+    <string name="cpw_check_iphone_unpaired">The chosen iPhone is no longer paired with Android\'s Bluetooth. Pair it again from the iPhone row.</string>
+    <string name="cpw_check_iphone_not_chosen">An iPhone is paired but not chosen. Choose it in the iPhone row.</string>
+    <string name="cpw_check_iphone_none">No iPhone is paired with Android\'s Bluetooth. Pairing with the car\'s Bluetooth app is not enough: use the iPhone row.</string>
+
+    <string name="cpw_check_link">iPhone answers over Bluetooth</string>
+    <string name="cpw_check_link_ok">Yes: the iPhone answered on its CarPlay channel in %1$d ms. Wireless CarPlay can start from here.</string>
+    <string name="cpw_check_link_unreal">No: Android\'s Bluetooth here “connects” in %1$d ms without reaching any phone. Its links are not real, so wireless CarPlay cannot start on this unit.</string>
+    <string name="cpw_check_link_timeout">The iPhone did not answer. Keep it near the unit with Bluetooth on and unlocked, then check again.</string>
+    <string name="cpw_check_link_refused">The iPhone did not accept the connection (%1$s). Make sure it is paired with this unit (iPhone row) and its Bluetooth is on, then check again.</string>
+    <string name="cpw_check_link_skipped_session">Not tested while CarPlay is open.</string>
+
+    <string name="cpw_check_wifi">Wi-Fi</string>
+    <string name="cpw_check_wifi_none">This unit has no Wi-Fi apps can use.</string>
+    <string name="cpw_check_wifi_off">Off. Turn Wi-Fi on in Android\'s settings; it does not need to join a network.</string>
+    <string name="cpw_check_wifi_5ghz">On, with 5 GHz: the best case for CarPlay.</string>
+    <string name="cpw_check_wifi_24ghz">On, 2.4 GHz only. CarPlay works, but the picture and sound may stutter; lower the frame rate if they do.</string>
+    <string name="cpw_check_wifi_direct">Wi-Fi Direct</string>
+    <string name="cpw_check_wifi_direct_ok">Available. CarPlay makes its own network for the iPhone.</string>
+    <string name="cpw_check_wifi_direct_none">This unit has no Wi-Fi Direct. Choose Car hotspot in Wi-Fi for CarPlay.</string>
+    <string name="cpw_check_hotspot">Car hotspot</string>
+    <string name="cpw_check_hotspot_no_name">Its name and password are not entered yet.</string>
+    <string name="cpw_check_hotspot_no_permission">Set to turn on by itself, but Modify system settings is not allowed for this app.</string>
+    <string name="cpw_check_hotspot_auto">“%1$s”, switched on by CarPlay.</string>
+    <string name="cpw_check_hotspot_manual">“%1$s”. Turn it on in the unit\'s settings before CarPlay starts.</string>
+
+    <string name="cpw_check_location">Location</string>
+    <string name="cpw_check_location_ok">Allowed and on (Android needs it for Wi-Fi Direct and Bluetooth search).</string>
+    <string name="cpw_check_location_permission">Not allowed yet. CarPlay asks for it the first time it starts wirelessly.</string>
+    <string name="cpw_check_location_off">Allowed, but Location is off in Android\'s settings. Wi-Fi Direct may need it on.</string>
+
+    <string name="cpw_check_module">Car\'s own Bluetooth</string>
+    <string name="cpw_check_module_info">The car\'s Bluetooth module keeps the iPhone for calls and music when CarPlay is not running. While CarPlay runs, it lets go of the iPhone so calls come through CarPlay.</string>
+
+    <string name="cpw_check_verdict_ok">Wireless CarPlay can work on this unit.</string>
+    <string name="cpw_check_verdict_ok_but">Wireless CarPlay can work on this unit. See the rows marked ! for what to improve.</string>
+    <string name="cpw_check_verdict_fail">Wireless CarPlay cannot work as things are: see “%1$s”.</string>
+    <string name="cpw_check_verdict_unproven">Not proven yet. Do what the rows marked ! say, then check again with the iPhone near.</string>
+
+    <string name="cpw_pair_title">Pair an iPhone</string>
+    <string name="cpw_pair_new">Pair a new iPhone…</string>
+    <string name="cpw_pair_instructions">On the iPhone, open Settings › Bluetooth and keep that screen open. When the iPhone appears below, tap it and confirm the same code on both screens.</string>
+    <string name="cpw_pair_searching">Searching…</string>
+    <string name="cpw_pair_search_failed">Could not search. Check that Bluetooth is on, then tap Search again.</string>
+    <string name="cpw_pair_none_found">No device found. Keep the iPhone\'s Bluetooth screen open and tap Search again.</string>
+    <string name="cpw_pair_tap_iphone">Tap your iPhone.</string>
+    <string name="cpw_pair_pairing">Pairing with %1$s… confirm the code on the iPhone and on this screen.</string>
+    <string name="cpw_pair_failed">Pairing with %1$s did not finish. Tap it to try again.</string>
+    <string name="cpw_pair_chosen">%1$s is the iPhone for wireless CarPlay</string>
+    <string name="cpw_pair_label_paired">%1$s (paired)</string>
+    <string name="cpw_pair_search_again">Search again</string>
+    <string name="cpw_pair_bt_settings">Bluetooth settings</string>
+    <string name="cpw_pair_no_bt_settings">This unit has no Android Bluetooth settings screen</string>
+    <string name="cpw_pair_no_bluetooth">Android has no Bluetooth on this unit, so wireless CarPlay cannot start here</string>
+    <string name="cpw_pair_allow_permission">Allow the permission, then tap again</string>
+    <string name="cpw_pair_turning_on">Turning Bluetooth on…</string>
+</resources>

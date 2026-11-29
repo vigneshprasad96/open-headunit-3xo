@@ -18,6 +18,10 @@ import com.shilapi.xcertplay.OpenHeadunitBridge
  *
  * The iPhone drops off the bus for a moment by itself when it switches into CarPlay mode, so an
  * unplug counts only once no iPhone has come back for [GRACE_MS].
+ *
+ * Only a USB connection ends this way: wireless CarPlay goes on while an iPhone is plugged in just
+ * to charge and then unplugged. After a USB session ends, wireless takes over again when it is the
+ * driver's choice ([CarPlayWireless.resumeAfterUnplug]).
  */
 object CarPlayUnplugWatcher {
 
@@ -33,9 +37,17 @@ object CarPlayUnplugWatcher {
             AppLog.i("CarPlay: the iPhone came back on USB; CarPlay carries on")
             return@Runnable
         }
-        if (!OpenHeadunitBridge.screenOpen() && !OpenHeadunitBridge.sessionActive() && !CarPlaySession.active.value) return@Runnable
+        if (!OpenHeadunitBridge.screenOpen() && !OpenHeadunitBridge.sessionActive() && !CarPlaySession.active.value) {
+            CarPlayWireless.resumeAfterUnplug(context)
+            return@Runnable
+        }
+        if (OpenHeadunitBridge.sessionWireless()) {
+            AppLog.i("CarPlay: an iPhone left USB; wireless CarPlay carries on")
+            return@Runnable
+        }
         AppLog.i("CarPlay: iPhone unplugged, ending CarPlay")
         OpenHeadunitBridge.endSession("iPhone unplugged")
+        CarPlayWireless.resumeAfterUnplug(context)
     }
 
     private val receiver = object : BroadcastReceiver() {

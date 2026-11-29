@@ -10,6 +10,7 @@ import com.andrerinas.openheadunit.main.SettingsActivity
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.ToastUtils
 import com.shilapi.xcertplay.CarPlayHostActivity
+import com.shilapi.xcertplay.CarPlaySettings
 import com.shilapi.xcertplay.OpenHeadunitBridge
 
 /**
@@ -17,8 +18,9 @@ import com.shilapi.xcertplay.OpenHeadunitBridge
  * carplay/ui); this object decides when its screen opens and sets it up for the car.
  *
  * An Android phone goes to Android Auto as before. An iPhone (Apple's USB vendor id) opens the
- * CarPlay screen, wired only: the TopWay unit's Bluetooth belongs to its own module, so wireless
- * CarPlay cannot start there.
+ * CarPlay screen over USB. Wireless CarPlay ([CarPlayWireless]) is the driver's choice in Settings:
+ * it needs the iPhone paired with the unit's Android Bluetooth, since the TopWay module that carries
+ * the car's calls and music cannot be reached by apps. A plugged-in iPhone always uses USB.
  */
 object CarPlayLauncher {
 
@@ -29,8 +31,9 @@ object CarPlayLauncher {
     /**
      * 2: USB default mode, setup guide seen. 3: the car's name instead of DiPlay's and BYD's.
      * 4: echo cancellation on CarPlay calls, which now play on the media speakers.
+     * 6: wireless joins over Wi-Fi Direct (no hotspot to set up) instead of DiPlay's car hotspot.
      */
-    private const val CAR_DEFAULTS_VERSION = 5
+    private const val CAR_DEFAULTS_VERSION = 6
 
     /** USB device ids already handed to CarPlay. A re-plug gets a new id and opens CarPlay again. */
     private val handledDeviceIds = HashSet<Int>()
@@ -47,9 +50,10 @@ object CarPlayLauncher {
     }.getOrNull()
 
     /**
-     * Writes the car's choices into CarPlay's settings once, before CarPlay first opens: USB instead
-     * of wireless, the driving side from Open Headunit's settings, and the car's name where the
-     * CarPlay stack would name itself. The driver can change the CarPlay ones in Settings later.
+     * Writes the car's choices into CarPlay's settings once, before CarPlay first opens: USB until
+     * the driver sets up wireless, Wi-Fi Direct for wireless, the driving side from Open Headunit's
+     * settings, and the car's name where the CarPlay stack would name itself. The driver can change
+     * the CarPlay ones in Settings later.
      */
     fun applyCarDefaultsOnce(context: Context, rightHandDrive: Boolean) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -64,8 +68,10 @@ object CarPlayLauncher {
         if (applied < 4) OpenHeadunitBridge.applyCallDefaults(context)
         // v5: the car's Bluetooth lets go of the iPhone during CarPlay, so CarPlay calls are heard.
         if (applied < 5) CarPlaySession.setDropBluetoothDuringCarPlay(context, true)
+        // v6: no build before this one let the driver pick a wireless network, so nothing is overridden.
+        if (applied < 6) CarPlaySettings.setWifiMode(context, CarPlaySettings.WifiMode.WIFI_DIRECT)
         prefs.edit().putInt(KEY_CAR_DEFAULTS, CAR_DEFAULTS_VERSION).apply()
-        AppLog.i("CarPlay: car defaults applied (USB, rightHandDrive=$rightHandDrive)")
+        AppLog.i("CarPlay: car defaults applied (rightHandDrive=$rightHandDrive, wireless over Wi-Fi Direct when chosen)")
     }
 
     /** Opens the CarPlay screen for an iPhone that was just plugged in. */
@@ -99,23 +105,48 @@ object CarPlayLauncher {
     }
 
     /**
-     * The home's "Connect over USB" on the CarPlay card: back to CarPlay while it runs, CarPlay for a
-     * plugged-in iPhone, and otherwise only a "No device found" note. False when nothing opened.
+     * A tap on the home's CarPlay card: back to CarPlay while it runs, CarPlay over USB for a
+     * plugged-in iPhone, wireless CarPlay when that is set up, and otherwise only a note ("No device
+     * found", or where to set up wireless). False when nothing opened.
      */
-    fun connectOverUsb(context: Context): Boolean {
+    fun connect(context: Context): Boolean {
         if (OpenHeadunitBridge.screenOpen() || OpenHeadunitBridge.sessionActive()) {
             OpenHeadunitBridge.showScreen(context)
             return true
         }
         val iphone = attachedIphone(context)
-        if (iphone == null) {
-            AppLog.i("CarPlay: Connect over USB with no iPhone attached")
-            ToastUtils.showToast(context, context.getString(R.string.no_device_found), Toast.LENGTH_SHORT, force = true)
+        if (iphone != null) {
+            synchronized(handledDeviceIds) { handledDeviceIds.add(iphone.deviceId) }
+            AppLog.i("CarPlay: card tapped, opening CarPlay over USB for ${iphone.deviceName}")
+            open(context, iphone)
+            return true
+        }
+        if (CarPlayWireless.configured(context)) {
+            AppLog.i("CarPlay: card tapped, starting wireless CarPlay")
+            return openWireless(context, "the CarPlay card was tapped")
+        }
+        AppLog.i("CarPlay: card tapped with no iPhone attached and wireless not set up")
+        val note = if (CarPlaySettings.wireless(context)) R.string.cpw_choose_iphone_first else R.string.no_device_found
+        ToastUtils.showToast(context, context.getString(note), Toast.LENGTH_SHORT, force = true)
+        return false
+    }
+
+    /**
+     * Opens the CarPlay screen to connect wirelessly to the chosen iPhone. It waits on its connecting
+     * screen (with the Home button) until the iPhone joins; the driver can go home meanwhile.
+     */
+    fun openWireless(context: Context, reason: String): Boolean {
+        if (OpenHeadunitBridge.screenOpen() || OpenHeadunitBridge.sessionActive()) {
+            AppLog.i("CarPlay: wireless start ($reason) skipped, CarPlay is already open")
             return false
         }
-        synchronized(handledDeviceIds) { handledDeviceIds.add(iphone.deviceId) }
-        AppLog.i("CarPlay: Connect over USB, opening CarPlay for ${iphone.deviceName}")
-        open(context, iphone)
+        if (CarPlaySettings.iphoneAddress(context) == null) {
+            AppLog.w("CarPlay: wireless start ($reason) without a chosen iPhone")
+            return false
+        }
+        CarPlaySettings.setNextStartWireless(context, true)
+        AppLog.i("CarPlay: opening wireless CarPlay ($reason)")
+        open(context, null)
         return true
     }
 

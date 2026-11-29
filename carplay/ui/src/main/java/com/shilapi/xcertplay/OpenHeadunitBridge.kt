@@ -50,6 +50,12 @@ object OpenHeadunitBridge {
     /** A CarPlay session is running (the iPhone is projecting), whether or not its screen shows. */
     fun sessionActive(): Boolean = controller()?.activeAirPlaySessionToken() != null
 
+    /** The CarPlay connection that exists (connecting or running) is wireless, not USB. */
+    fun sessionWireless(): Boolean = controller()?.isWireless() == true
+
+    /** Lines the host adds to the CarPlay report (its wireless check); called off the main thread. */
+    @Volatile var extraReport: ((Context) -> String)? = null
+
     /** The CarPlay screen exists: connecting, projecting or behind another screen. */
     fun screenOpen(): Boolean = CarPlayScreen.current() != null
 
@@ -108,8 +114,9 @@ object OpenHeadunitBridge {
 
     /**
      * The car's CarPlay settings, written once by the host app: USB instead of DiPlay's wireless
-     * default (in both places DiPlay keeps it), the driving side, the BYD first-run guide marked
-     * seen, and the car's own name where DiPlay would send "DiPlay" or "BYD".
+     * default (in both places DiPlay keeps it; the driver can turn wireless on in the host's
+     * settings), the driving side, the BYD first-run guide marked seen, and the car's own name
+     * where DiPlay would send "DiPlay" or "BYD".
      */
     fun applyCarDefaults(context: Context, rightHandDrive: Boolean, manufacturer: String, model: String, carIconLabel: String) {
         AirPlayPersistence.saveWirelessEnabled(context, false)

@@ -472,15 +472,17 @@ class CarPlayController(
                 armWirelessHandoffWatchdog(wirelessGeneration.get())
                 maybeCompleteWirelessHandoff()
             }
-            // Open Headunit: wired, the host drops its own Bluetooth module's link with the iPhone.
-            if (config.transport == CarPlayTransport.WIRED && !closed && activeSession === session &&
-                isBluetoothHandoffCommand(type)) {
+            // Open Headunit: the host drops its own Bluetooth module's link with the iPhone, wired or
+            // wireless. Wireless, the handoff above still closes DiPlay's Bluetooth bootstrap: that
+            // link runs over Android's Bluetooth, the module's calls and music over the unit's own.
+            if (!closed && activeSession === session && isBluetoothHandoffCommand(type)) {
                 val deviceId = when (val raw = params["deviceID"]) {
                     null -> null
                     is ByteArray -> raw.joinToString(":") { "%02X".format(it.toInt() and 0xff) }
                     else -> raw.toString()
                 }
-                debugLog("wired CarPlay Bluetooth handoff requested device=$deviceId")
+                val transport = if (config.transport == CarPlayTransport.WIRELESS) "wireless" else "wired"
+                debugLog("$transport CarPlay Bluetooth handoff requested device=$deviceId")
                 runCatching { com.shilapi.xcertplay.OpenHeadunitFlags.onBluetoothHandoff?.invoke(deviceId) }
             }
             uiListener?.onCommand(session, type, params)
@@ -503,6 +505,9 @@ class CarPlayController(
     }
 
     fun isClosed(): Boolean = closed
+
+    /** Open Headunit: this controller runs wireless CarPlay (Bluetooth and Wi-Fi), not USB. */
+    fun isWireless(): Boolean = config.transport == CarPlayTransport.WIRELESS
 
     /** Nonblocking identity for wheel controls: only an unclosed phone with an accepted primary stream. */
     fun activeAirPlaySessionToken(): Any? {

@@ -7,6 +7,10 @@ import com.shilapi.xcertplay.airplay.CarPlayDisplayScale
 import com.shilapi.xcertplay.airplay.CarPlaySize
 import com.shilapi.xcertplay.media.MediaAudioBuffer
 import com.shilapi.xcertplay.media.NavigationAudioGain
+import com.shilapi.xcertplay.network.CarHotspotSettings
+import com.shilapi.xcertplay.network.CarHotspotTethering
+import com.shilapi.xcertplay.orchestration.ManualHotspotValidation
+import com.shilapi.xcertplay.orchestration.WirelessHotspotMode
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -14,14 +18,82 @@ import java.util.Locale
 
 /**
  * Open Headunit addition, not part of upstream DiPlay: the CarPlay settings the host app shows in its
- * own settings screen, read from and written to DiPlay's own storage. Only what applies to a wired
- * head unit is here; DiPlay's BYD, cluster and wireless options are left at their defaults.
+ * own settings screen, read from and written to DiPlay's own storage. Only what applies to this head
+ * unit is here: USB, and wireless over the unit's Android Bluetooth with Wi-Fi Direct or its hotspot.
+ * DiPlay's BYD and cluster options, and its other wireless network modes, keep their defaults.
  *
  * Most changes apply at the next CarPlay connection (unplug and plug in the iPhone).
  */
 object CarPlaySettings {
 
     enum class NightMode { FOLLOW_ANDROID, LIGHT_SENSOR, ALWAYS_DAY, ALWAYS_NIGHT }
+
+    // --- Wireless -----------------------------------------------------------------------------
+
+    /** How the iPhone joins the car's Wi-Fi once Bluetooth has started wireless CarPlay. */
+    enum class WifiMode { WIFI_DIRECT, CAR_HOTSPOT }
+
+    /**
+     * The driver's choice: wireless CarPlay, or USB only. Wireless still uses USB for an iPhone that
+     * is plugged in (DiPlay switches that connection to USB) and comes back to wireless afterwards.
+     */
+    fun wireless(context: Context): Boolean =
+        DiPlayPreferences.defaultConnectionMode(context) == DefaultConnectionMode.WIRELESS
+
+    fun setWireless(context: Context, value: Boolean) {
+        DiPlayPreferences.saveDefaultConnectionMode(context,
+            if (value) DefaultConnectionMode.WIRELESS else DefaultConnectionMode.USB)
+        AirPlayPersistence.saveWirelessEnabled(context, value)
+    }
+
+    /**
+     * Which way the next CarPlay screen connects, without changing the driver's choice: DiPlay keeps
+     * this apart and sets it to USB itself whenever an iPhone is plugged in.
+     */
+    fun nextStartWireless(context: Context): Boolean = AirPlayPersistence.loadWirelessEnabled(context)
+    fun setNextStartWireless(context: Context, value: Boolean) = AirPlayPersistence.saveWirelessEnabled(context, value)
+
+    /** The iPhone wireless CarPlay connects to: its address on the unit's Android Bluetooth, or null. */
+    fun iphoneAddress(context: Context): String? = DiPlayPreferences.phoneAddress(context)
+    fun iphoneName(context: Context): String = DiPlayPreferences.phoneName(context)
+    fun setIphone(context: Context, address: String, name: String) = DiPlayPreferences.savePhone(context, address, name)
+
+    fun wifiMode(context: Context): WifiMode =
+        if (AirPlayPersistence.loadWirelessHotspotMode(context) == WirelessHotspotMode.WIFI_P2P) WifiMode.WIFI_DIRECT
+        else WifiMode.CAR_HOTSPOT
+
+    fun setWifiMode(context: Context, mode: WifiMode) = AirPlayPersistence.saveWirelessHotspotMode(context,
+        if (mode == WifiMode.WIFI_DIRECT) WirelessHotspotMode.WIFI_P2P else WirelessHotspotMode.MANUAL)
+
+    /** The car hotspot's name and password, as set in the unit's own hotspot settings (Car hotspot mode). */
+    fun hotspotName(context: Context): String = AirPlayPersistence.loadManualHotspotSsid(context)
+    fun hotspotPassword(context: Context): String = AirPlayPersistence.loadManualHotspotPassphrase(context)
+
+    /** Saves the car hotspot's name and password; returns why they cannot work, or null when saved. */
+    fun setHotspot(context: Context, name: String, password: String): String? {
+        ManualHotspotValidation.error(name, password)?.let { return it.message }
+        AirPlayPersistence.saveManualHotspotSsid(context, name)
+        AirPlayPersistence.saveManualHotspotPassphrase(context, password)
+        AirPlayPersistence.saveManualHotspotSecurity(context, ManualHotspotValidation.securityFor(password))
+        return null
+    }
+
+    /** The hotspot name has characters some iPhones cannot find (DiPlay #303): a warning only. */
+    fun hotspotNameMayNotReachIphone(name: String): Boolean = ManualHotspotValidation.nameMayNotReachIphone(name)
+
+    /**
+     * Car hotspot mode: CarPlay switches the unit's hotspot on itself. Needs "Modify system settings"
+     * for this app ([canStartHotspot]); without it the driver turns the hotspot on in the unit's settings.
+     */
+    fun startHotspot(context: Context): Boolean = CarHotspotSettings.enabled(context)
+    fun setStartHotspot(context: Context, value: Boolean) = CarHotspotSettings.setEnabled(context, value)
+    fun canStartHotspot(context: Context): Boolean = CarHotspotTethering.permitted(context)
+    fun hotspotStartSupported(): Boolean = CarHotspotTethering.appStartSupported()
+
+    /** How much music is held before it plays over Wi-Fi, in ms. More rides out Wi-Fi gaps. */
+    val wirelessMusicBuffers: List<Int> = MediaAudioBuffer.wirelessPresets
+    fun wirelessMusicBuffer(context: Context): Int = AirPlayPersistence.loadMediaBufferMillis(context, wireless = true)
+    fun setWirelessMusicBuffer(context: Context, millis: Int) = AirPlayPersistence.saveMediaBufferMillis(context, true, millis)
 
     // --- Picture ------------------------------------------------------------------------------
 
@@ -132,7 +204,16 @@ object CarPlaySettings {
             appendLine("Open Headunit $hostVersion · Apple CarPlay report · $stamp")
             appendLine(LastConnectionProblem.report(app))
             appendLine("Android ${Build.VERSION.RELEASE} / API ${Build.VERSION.SDK_INT}; ${Build.MANUFACTURER} ${Build.MODEL}; board ${Build.BOARD}")
-            appendLine("Session: ${if (CarPlayBackgroundSession.active) "active" else if (CarPlayBackgroundSession.hasSession()) "connecting" else "stopped"}")
+            appendLine("Session: ${if (CarPlayBackgroundSession.active) "active" else if (CarPlayBackgroundSession.hasSession()) "connecting" else "stopped"}" +
+                if (CarPlayBackgroundSession.hasSession()) " (${if (OpenHeadunitBridge.sessionWireless()) "wireless" else "USB"})" else "")
+            appendLine("Connection: ${if (wireless(app)) "wireless" else "USB only"}; next start ${if (nextStartWireless(app)) "wireless" else "USB"}; " +
+                "iPhone ${if (iphoneAddress(app) != null) "chosen" else "not chosen"}; Wi-Fi ${wifiMode(app)}" +
+                (if (wifiMode(app) == WifiMode.CAR_HOTSPOT) "; hotspot auto-start ${startHotspot(app)} (permitted ${canStartHotspot(app)})" else "") +
+                "; wireless music buffer ${wirelessMusicBuffer(app)} ms")
+            OpenHeadunitBridge.extraReport?.let { extra ->
+                runCatching { extra(app) }.onSuccess { appendLine(it) }
+                    .onFailure { appendLine("Wireless check failed: ${it.javaClass.simpleName}") }
+            }
             appendLine("CarPlay screen: ${CarPlayScreen.report(app)}")
             appendLine("Video: ${if (hevc(app)) "HEVC" else "H.264"}, ${frameRate(app)} fps, resolution ${resolution(app)}%, size ${sizeMm(app)} mm")
             appendLine("Right-hand drive: ${rightHandDrive(app)}; night mode: ${nightMode(app)}")

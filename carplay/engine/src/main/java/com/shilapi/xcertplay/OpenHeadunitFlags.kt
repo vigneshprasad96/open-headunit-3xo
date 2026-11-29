@@ -15,10 +15,10 @@ object OpenHeadunitFlags {
     @Volatile var phoneLogCapture: Boolean = false
 
     /**
-     * Wired CarPlay: the iPhone sent disableBluetooth, asking the car to drop its own Bluetooth link
-     * with it so calls and audio go over CarPlay. DiPlay only acts on it for BYD's Android Bluetooth;
-     * the host drops the link on its own module. Called on an engine thread with the iPhone's
-     * Bluetooth address as sent (may be null).
+     * Wired or wireless CarPlay: the iPhone sent disableBluetooth, asking the car to drop its own
+     * Bluetooth link with it so calls and audio go over CarPlay. DiPlay only acts on it for Android's
+     * Bluetooth (BYD's, and the wireless bootstrap link); the host drops the link on its own module.
+     * Called on an engine thread with the iPhone's Bluetooth address as sent (may be null).
      */
     @Volatile var onBluetoothHandoff: ((deviceId: String?) -> Unit)? = null
 

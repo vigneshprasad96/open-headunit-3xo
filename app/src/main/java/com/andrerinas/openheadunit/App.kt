@@ -54,7 +54,7 @@ class App : Application(), Application.ActivityLifecycleCallbacks {
         } catch (e: Exception) {
             AppLog.w("App", "Could not apply the car defaults", e)
         }
-        // CarPlay (DiPlay) starts wireless by default; this car is USB only.
+        // CarPlay (DiPlay) starts wireless by default; here USB until the driver sets up wireless.
         try {
             com.andrerinas.openheadunit.carplay.CarPlayLauncher.applyCarDefaultsOnce(
                 this, com.andrerinas.openheadunit.utils.Settings(this).rightHandDrive)

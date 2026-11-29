@@ -45,6 +45,8 @@ object CarPlaySession {
         val app = context.applicationContext
         CarPlayTopwayKeys.install(app)
         CarPlayUnplugWatcher.install(app)
+        CarPlayWireless.install(app)
+        OpenHeadunitBridge.extraReport = { ctx -> WirelessCheck.reportLines(ctx) }
         OpenHeadunitBridge.cancelDiPlayUpdateChecks(app)
         OpenHeadunitBridge.carName = app.getString(R.string.carplay_car_name)
         OpenHeadunitBridge.quickMenuEnabled = false

@@ -1,19 +1,33 @@
 package com.andrerinas.openheadunit.main.settings
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import android.text.InputType
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import com.andrerinas.openheadunit.BuildConfig
 import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.carplay.CarPlayLauncher
+import com.andrerinas.openheadunit.carplay.CarPlayWireless
+import com.andrerinas.openheadunit.carplay.IphonePairingDialog
+import com.andrerinas.openheadunit.carplay.WirelessCheckDialog
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.ToastUtils
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.shilapi.xcertplay.CarPlaySettings
 
 /**
- * The Apple CarPlay tab of Head Unit Settings: the CarPlay options that apply to this wired head
- * unit, in the settings list's own rows. Each change is saved at once (CarPlay keeps its own
- * settings, apart from Android Auto's Save button) and applies at the iPhone's next connection.
+ * The Apple CarPlay tab of Head Unit Settings: the CarPlay options that apply to this head unit,
+ * over USB and wireless, in the settings list's own rows. Each change is saved at once (CarPlay
+ * keeps its own settings, apart from Android Auto's Save button) and applies at the iPhone's next
+ * connection.
  *
  * [refresh] rebuilds the list after a change, so a row shows its new value.
  */
@@ -27,10 +41,11 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
         if (!CarPlayLauncher.hasIdentity(c)) {
             items.add(SettingItem.InfoBanner("cpNoIdentity", R.string.cp_info_no_identity))
         }
+        wirelessItems(items)
         items.add(SettingItem.SettingEntry(
             stableId = "cpHowTo",
             nameResId = R.string.cp_how_to_connect,
-            value = c.getString(R.string.cp_how_to_connect_value),
+            value = c.getString(if (CarPlaySettings.wireless(c)) R.string.cpw_how_to_connect_value else R.string.cp_how_to_connect_value),
             onClick = { },
         ))
         items.add(SettingItem.InfoBanner("cpNextConnection", R.string.cp_info_next_connection))
@@ -99,6 +114,15 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
             current = c.getString(R.string.cp_music_buffer_value, CarPlaySettings.musicBuffer(c))) {
             CarPlaySettings.setMusicBuffer(c, buffers[it])
         })
+        if (CarPlaySettings.wireless(c)) {
+            val wirelessBuffers = CarPlaySettings.wirelessMusicBuffers
+            items.add(choice("cpwMusicBuffer", R.string.cpw_music_buffer,
+                wirelessBuffers.map { c.getString(R.string.cp_music_buffer_value, it) },
+                wirelessBuffers.indexOf(CarPlaySettings.wirelessMusicBuffer(c)),
+                current = c.getString(R.string.cp_music_buffer_value, CarPlaySettings.wirelessMusicBuffer(c))) {
+                CarPlaySettings.setWirelessMusicBuffer(c, wirelessBuffers[it])
+            })
+        }
         items.add(toggle("cpAudioFocus", R.string.cp_audio_focus, R.string.cp_audio_focus_desc, CarPlaySettings.audioFocus(c)) {
             CarPlaySettings.setAudioFocus(c, it)
         })
@@ -130,6 +154,141 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
             onClick = { saveReport() },
         ))
         return items
+    }
+
+    /**
+     * Wireless CarPlay: the switch, then (when on) the iPhone, how it joins the Wi-Fi, the car hotspot's
+     * details in that mode, and starting by itself. The head-unit check is there either way, so the
+     * driver can find out whether wireless can work here before turning it on.
+     */
+    private fun wirelessItems(items: MutableList<SettingItem>) {
+        val c = context
+        val wireless = CarPlaySettings.wireless(c)
+        items.add(toggle("cpwWireless", R.string.cpw_wireless, R.string.cpw_wireless_desc, wireless) { on ->
+            CarPlaySettings.setWireless(c, on)
+            if (on && CarPlaySettings.iphoneAddress(c) == null) activity()?.let { IphonePairingDialog(it, refresh).choose() }
+        })
+        if (wireless) {
+            val address = CarPlaySettings.iphoneAddress(c)
+            val iphoneValue = when {
+                address == null -> c.getString(R.string.cpw_iphone_none)
+                CarPlayWireless.chosenIphone(c) == null -> c.getString(R.string.cpw_iphone_unpaired, CarPlaySettings.iphoneName(c))
+                else -> CarPlaySettings.iphoneName(c)
+            }
+            items.add(SettingItem.SettingEntry(
+                stableId = "cpwIphone",
+                nameResId = R.string.cpw_iphone,
+                value = iphoneValue,
+                onClick = { activity()?.let { IphonePairingDialog(it, refresh).choose() } },
+            ))
+
+            val modes = CarPlaySettings.WifiMode.entries
+            val modeLabels = listOf(R.string.cpw_wifi_direct, R.string.cpw_wifi_hotspot).map { c.getString(it) }
+            items.add(choice("cpwWifi", R.string.cpw_wifi, modeLabels, modes.indexOf(CarPlaySettings.wifiMode(c))) {
+                CarPlaySettings.setWifiMode(c, modes[it])
+            })
+            if (CarPlaySettings.wifiMode(c) == CarPlaySettings.WifiMode.CAR_HOTSPOT) {
+                val name = CarPlaySettings.hotspotName(c)
+                items.add(SettingItem.SettingEntry(
+                    stableId = "cpwHotspot",
+                    nameResId = R.string.cpw_hotspot,
+                    value = if (name.isBlank()) c.getString(R.string.cpw_hotspot_not_set) else name,
+                    onClick = { editHotspot() },
+                ))
+                items.add(toggle("cpwHotspotStart", R.string.cpw_hotspot_start, R.string.cpw_hotspot_start_desc,
+                    CarPlaySettings.startHotspot(c)) { on ->
+                    CarPlaySettings.setStartHotspot(c, on)
+                    if (on && !CarPlaySettings.canStartHotspot(c)) askWriteSettings()
+                })
+            }
+            items.add(toggle("cpwAutoStart", R.string.cpw_auto_start, R.string.cpw_auto_start_desc,
+                CarPlayWireless.autoStart(c)) { CarPlayWireless.setAutoStart(c, it) })
+        }
+        items.add(SettingItem.SettingEntry(
+            stableId = "cpwCheck",
+            nameResId = R.string.cpw_check,
+            value = c.getString(R.string.cpw_check_desc),
+            onClick = { activity()?.let { WirelessCheckDialog.show(it) { refresh() } } },
+        ))
+    }
+
+    /** The car hotspot's name and password, as set in the unit's own hotspot settings. */
+    private fun editHotspot() {
+        val c = context
+        val density = c.resources.displayMetrics.density
+        val pad = (20 * density).toInt()
+        val form = LinearLayout(c).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+        }
+        val nameField = EditText(c).apply {
+            setHint(R.string.cpw_hotspot_name)
+            setText(CarPlaySettings.hotspotName(c))
+            inputType = InputType.TYPE_CLASS_TEXT
+            setSingleLine()
+        }
+        val passwordField = EditText(c).apply {
+            setHint(R.string.cpw_hotspot_password)
+            setText(CarPlaySettings.hotspotPassword(c))
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            setSingleLine()
+        }
+        form.addView(TextView(c).apply { setText(R.string.cpw_hotspot_help) })
+        form.addView(nameField)
+        form.addView(passwordField)
+        val dialog = MaterialAlertDialogBuilder(c, R.style.DarkAlertDialog)
+            .setTitle(R.string.cpw_hotspot)
+            .setView(form)
+            .setPositiveButton(R.string.cpw_save, null)
+            .setNeutralButton(R.string.cpw_hotspot_open_settings, null)
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val name = nameField.text.toString().trim()
+                val error = CarPlaySettings.setHotspot(c, name, passwordField.text.toString())
+                if (error != null) {
+                    ToastUtils.showToast(c, error, Toast.LENGTH_LONG, force = true)
+                    return@setOnClickListener
+                }
+                if (CarPlaySettings.hotspotNameMayNotReachIphone(name)) {
+                    ToastUtils.showToast(c, c.getString(R.string.cpw_hotspot_name_warning), Toast.LENGTH_LONG, force = true)
+                }
+                AppLog.i("CarPlay settings: car hotspot name and password saved")
+                dialog.dismiss()
+                refresh()
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { openHotspotSettings() }
+        }
+        dialog.show()
+    }
+
+    /** The unit's own hotspot settings (Android's tethering page). */
+    private fun openHotspotSettings() {
+        val c = context
+        val tether = Intent().setClassName("com.android.settings", "com.android.settings.TetherSettings")
+        val ok = runCatching { c.startActivity(tether.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess ||
+            runCatching { c.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        if (!ok) ToastUtils.showToast(c, c.getString(R.string.cpw_hotspot_no_settings), Toast.LENGTH_LONG, force = true)
+    }
+
+    /** "Modify system settings" for this app, which lets CarPlay switch the car hotspot on. */
+    private fun askWriteSettings() {
+        val c = context
+        ToastUtils.showToast(c, c.getString(R.string.cpw_hotspot_allow), Toast.LENGTH_LONG, force = true)
+        runCatching {
+            c.startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${c.packageName}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure { AppLog.w("CarPlay settings: no screen for Modify system settings: ${it.message}") }
+    }
+
+    private fun activity(): Activity? {
+        var c: Context? = context
+        while (c is ContextWrapper) {
+            if (c is Activity) return c
+            c = c.baseContext
+        }
+        return null
     }
 
     private fun toggle(id: String, name: Int, description: Int, checked: Boolean, save: (Boolean) -> Unit) =

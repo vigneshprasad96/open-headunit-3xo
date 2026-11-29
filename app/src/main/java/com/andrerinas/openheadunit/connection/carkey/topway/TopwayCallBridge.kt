@@ -274,8 +274,8 @@ class TopwayCallBridge(context: Context) {
     }
 
     /**
-     * Wired CarPlay: the iPhone sent disableBluetooth, asking the car to drop its Bluetooth link with
-     * it, so calls and audio go over CarPlay. Kept, the iPhone sends a call's audio to the module's
+     * CarPlay, wired or wireless: the iPhone sent disableBluetooth, asking the car to drop its
+     * Bluetooth link with it, so calls and audio go over CarPlay. Kept, the iPhone sends a call's audio to the module's
      * hands-free link instead, and the module plays it through TopWay's phone path, which is silent
      * while the CarPlay screen is in front: the caller could not be heard. Main thread.
      */

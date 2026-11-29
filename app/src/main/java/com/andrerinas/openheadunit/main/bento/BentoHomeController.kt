@@ -267,8 +267,8 @@ class BentoHomeController(
     // --- Apple CarPlay ------------------------------------------------------------------------
 
     private fun onCarPlayAction() {
-        // Back to CarPlay while it runs; CarPlay for a plugged-in iPhone; else "No device found".
-        CarPlayLauncher.connectOverUsb(context)
+        // Back to CarPlay while it runs; USB for a plugged-in iPhone; wireless when set up; else a note.
+        CarPlayLauncher.connect(context)
     }
 
     // --- Radio tile ---------------------------------------------------------------------------

@@ -38,6 +38,32 @@ object CarPlaySession {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_DROP_BLUETOOTH, value).apply()
     }
 
+    private const val KEY_MATCH_RATE = "match_unit_sample_rate"
+
+    /** Module route: how long after disableBluetooth the module lets go of the iPhone (see install). */
+    private const val MODULE_DROP_DELAY_MS = 6_000L
+
+    /**
+     * CarPlay at the unit's own sample rate. Only offered when the unit's output runs at 44.1 kHz:
+     * CarPlay then sends 44.1 kHz instead of 48, so Android does not resample music before the DAC
+     * (most music is 44.1 kHz to begin with). Off until the driver tries it: DiPlay normally runs at 48.
+     */
+    fun matchUnitSampleRate(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_MATCH_RATE, false)
+
+    fun setMatchUnitSampleRate(context: Context, value: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_MATCH_RATE, value).apply()
+        applySampleRate(context)
+    }
+
+    /** Hands the rate to the CarPlay stack, which reads it when the next session starts. */
+    fun applySampleRate(context: Context) {
+        val native = com.andrerinas.openheadunit.utils.AudioOutputInfo.nativeSampleRate(context)
+        val rate = if (matchUnitSampleRate(context) && native == 44_100) 44_100 else 48_000
+        com.shilapi.xcertplay.OpenHeadunitFlags.entertainmentSampleRate = rate
+        AppLog.i("CarPlay: music offered at $rate Hz (unit output ${native ?: "?"} Hz, match=${matchUnitSampleRate(context)})")
+    }
+
     private val _active = MutableStateFlow(false)
     val active: StateFlow<Boolean> = _active.asStateFlow()
 
@@ -46,7 +72,16 @@ object CarPlaySession {
         CarPlayTopwayKeys.install(app)
         CarPlayUnplugWatcher.install(app)
         CarPlayWireless.install(app)
-        OpenHeadunitBridge.extraReport = { ctx -> WirelessCheck.reportLines(ctx) }
+        applySampleRate(app)
+        OpenHeadunitBridge.extraReport = { ctx ->
+            listOf(
+                runCatching { com.andrerinas.openheadunit.utils.AudioOutputInfo.summary(ctx) }.getOrElse { "Audio output: ${it.javaClass.simpleName}" },
+                runCatching { com.andrerinas.openheadunit.connection.carkey.topway.TopwayNavigationMix.report(ctx) }.getOrElse { "Navigation mix: ${it.javaClass.simpleName}" },
+                runCatching { WirelessCheck.reportLines(ctx) }.getOrElse { "Wireless check: ${it.javaClass.simpleName}" },
+            ).joinToString("\n")
+        }
+        AppLog.i(com.andrerinas.openheadunit.utils.AudioOutputInfo.summary(app))
+        com.andrerinas.openheadunit.connection.carkey.topway.TopwayNavigationMix.logOnce(app)
         OpenHeadunitBridge.cancelDiPlayUpdateChecks(app)
         OpenHeadunitBridge.carName = app.getString(R.string.carplay_car_name)
         OpenHeadunitBridge.quickMenuEnabled = false
@@ -70,20 +105,25 @@ object CarPlaySession {
         val bluetooth = com.andrerinas.openheadunit.App.provide(app).topwayCallBridge
         val main = android.os.Handler(android.os.Looper.getMainLooper())
         com.shilapi.xcertplay.OpenHeadunitFlags.onBluetoothHandoff = { deviceId ->
-            main.post {
+            // Over the car's module, the module also carries CarPlay's Bluetooth start until the
+            // iPhone has moved it to Wi-Fi: let go of the phone a little later, not under that link.
+            val overModule = OpenHeadunitBridge.sessionWireless() &&
+                CarPlayWireless.route(app) == CarPlayWireless.Route.CAR_MODULE
+            main.postDelayed({
                 if (dropBluetoothDuringCarPlay(app)) {
                     bluetooth.dropLinkForCarPlay(deviceId)
                 } else {
                     AppLog.i("CarPlay: the iPhone asked the car to drop Bluetooth (device=$deviceId); " +
                         "kept, as set in Settings")
                 }
-            }
+            }, if (overModule) MODULE_DROP_DELAY_MS else 0L)
         }
         OpenHeadunitBridge.onSessionChanged = { running ->
             if (_active.value != running) AppLog.i("CarPlay: session ${if (running) "started" else "ended"}")
             _active.value = running
             CarPlayTopwayKeys.onSessionChanged(running)
             bluetooth.onCarPlayChanged(running)
+            if (running) CarPlayWireless.onSessionStarted(app)
         }
     }
 }

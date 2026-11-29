@@ -32,8 +32,61 @@ import com.shilapi.xcertplay.OpenHeadunitBridge
  */
 object CarPlayWireless {
 
+    /**
+     * Which Bluetooth starts wireless CarPlay: Android's own (the iPhone paired with the unit's
+     * Android Bluetooth), or the car's module (the phone paired as for calls, reached through the
+     * vendor daemon by [ModuleCarPlayRoute]; experimental).
+     */
+    enum class Route { ANDROID_BLUETOOTH, CAR_MODULE }
+
     private const val PREFS = "carplay_launcher"
     private const val KEY_AUTO_START = "wireless_auto_start"
+    private const val KEY_ROUTE = "wireless_bt_route"
+    private const val KEY_MODULE_PHONE = "wireless_module_phone"
+
+    fun route(context: Context): Route =
+        if (context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ROUTE, null) == Route.CAR_MODULE.name)
+            Route.CAR_MODULE else Route.ANDROID_BLUETOOTH
+
+    fun setRoute(context: Context, route: Route) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_ROUTE, route.name).apply()
+        applyRoute(context)
+    }
+
+    /** Tells the CarPlay stack which Bluetooth to start over; read when a wireless session starts. */
+    fun applyRoute(context: Context) {
+        val module = CarPlaySettings.wireless(context) && route(context) == Route.CAR_MODULE
+        com.shilapi.xcertplay.OpenHeadunitFlags.moduleRoute = if (module) ModuleCarPlayRoute else null
+        AppLog.i("CarPlay wireless: Bluetooth route ${if (module) "car's module (experimental)" else "Android Bluetooth"}")
+    }
+
+    /** The phone the car's module had when a module CarPlay session last started: that phone starts CarPlay. */
+    private fun modulePhone(context: Context): String? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_MODULE_PHONE, null)
+
+    @Volatile private var moduleLinkAddress: String? = null
+
+    /**
+     * A CarPlay session started: automatic starts are trusted again, and over the module its phone is
+     * the one to start CarPlay for from now on.
+     */
+    fun onSessionStarted(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (OpenHeadunitBridge.sessionWireless()) prefs.edit().putInt(KEY_AUTO_MISSES, 0).apply()
+        val address = moduleLinkAddress ?: return
+        if (OpenHeadunitBridge.sessionWireless() && route(context) == Route.CAR_MODULE) {
+            prefs.edit().putString(KEY_MODULE_PHONE, address).apply()
+        }
+    }
+
+    /** Automatic starts in a row that never reached a session; at [MAX_AUTO_MISSES] they stop. */
+    private const val KEY_AUTO_MISSES = "wireless_auto_misses"
+    private const val MAX_AUTO_MISSES = 3
+
+    /** The driver changed the wireless setup: give automatic starts a fresh chance. */
+    fun resetAutoMisses(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_AUTO_MISSES, 0).apply()
+    }
 
     /** Several ACL events arrive while one phone connects; one start per burst. */
     private const val DEBOUNCE_MS = 15_000L
@@ -60,9 +113,10 @@ object CarPlayWireless {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_AUTO_START, value).apply()
     }
 
-    /** Wireless is on and an iPhone is chosen: a wireless start can be tried. */
+    /** Wireless is on, and an iPhone is chosen (Android Bluetooth) or the module carries it: a start can be tried. */
     fun configured(context: Context): Boolean =
-        CarPlaySettings.wireless(context) && CarPlaySettings.iphoneAddress(context) != null
+        CarPlaySettings.wireless(context) &&
+            (route(context) == Route.CAR_MODULE || CarPlaySettings.iphoneAddress(context) != null)
 
     /** The chosen iPhone, if it is still paired with the unit's Android Bluetooth. */
     fun chosenIphone(context: Context): BluetoothDevice? {
@@ -92,7 +146,35 @@ object CarPlayWireless {
         val filter = IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED)
         // Sent by the Bluetooth process, not this app: it must be able to reach the receiver.
         ContextCompat.registerReceiver(app, aclReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
+        // The car's module reports its phone through TopWay's Bluetooth app (another package).
+        ContextCompat.registerReceiver(app, moduleLinkReceiver,
+            IntentFilter(com.andrerinas.openheadunit.connection.carkey.topway.TopwayBluetooth.ACTION_LINK_STATE),
+            ContextCompat.RECEIVER_EXPORTED)
+        applyRoute(app)
         main.postDelayed({ startIfIphoneAlreadyConnected(app) }, LAUNCH_CHECK_DELAY_MS)
+    }
+
+    /**
+     * Module route: TopWay's Bluetooth app says a phone connected to the car's module (its broadcast
+     * names the module, not the phone, so the phone is known by address only). Until a CarPlay
+     * session has run over the module, any phone starts an attempt; from then on only that iPhone
+     * does, so an Android phone on the car's Bluetooth is left alone.
+     */
+    private val moduleLinkReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val bt = com.andrerinas.openheadunit.connection.carkey.topway.TopwayBluetooth
+            if (intent.getIntExtra(bt.EXTRA_ACTION, 0) != bt.LINK_CONNECTED) return
+            val address = intent.getStringExtra(bt.EXTRA_BT_ADDRESS)
+            moduleLinkAddress = address
+            val app = context.applicationContext
+            if (route(app) != Route.CAR_MODULE) return
+            val remembered = modulePhone(app)
+            if (remembered != null && (address == null || !address.equals(remembered, ignoreCase = true))) {
+                AppLog.i("CarPlay wireless: a phone other than the CarPlay iPhone connected to the car's Bluetooth; not starting")
+                return
+            }
+            maybeStart(app, "a phone connected to the car's Bluetooth")
+        }
     }
 
     private val aclReceiver = object : BroadcastReceiver() {
@@ -111,6 +193,7 @@ object CarPlayWireless {
     }
 
     private fun startIfIphoneAlreadyConnected(context: Context) {
+        if (route(context) == Route.CAR_MODULE) return // the module's link broadcast starts it
         val iphone = chosenIphone(context) ?: return
         if (isConnected(iphone)) maybeStart(context, "the iPhone was already on Bluetooth at start")
     }
@@ -124,7 +207,12 @@ object CarPlayWireless {
         CarPlaySettings.setNextStartWireless(context, true)
         main.postDelayed({
             val iphone = chosenIphone(context)
-            if (iphone != null && isConnected(iphone)) {
+            if (route(context) == Route.CAR_MODULE) {
+                // The module gives the iPhone back after a USB session (TopwayCallBridge); its link
+                // broadcast then starts wireless CarPlay, and only while the iPhone is still in the car.
+                lastStartAt = 0L
+                AppLog.i("CarPlay wireless: iPhone unplugged; waiting for the car's module to link it again")
+            } else if (iphone != null && isConnected(iphone)) {
                 lastStartAt = 0L
                 maybeStart(context, "the iPhone was unplugged and is still on Bluetooth")
             } else {
@@ -141,8 +229,17 @@ object CarPlayWireless {
         }
         val now = SystemClock.elapsedRealtime()
         if (lastStartAt != 0L && now - lastStartAt < DEBOUNCE_MS) return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val misses = prefs.getInt(KEY_AUTO_MISSES, 0)
+        if (misses >= MAX_AUTO_MISSES) {
+            // A setup that never connects would otherwise cover the home with a failing CarPlay
+            // screen at every start. A tap on the CarPlay tile still tries, and a success resets this.
+            AppLog.i("CarPlay wireless: not starting ($reason): the last $misses automatic starts never connected")
+            return
+        }
         lastStartAt = now
-        AppLog.i("CarPlay wireless: starting, $reason")
+        prefs.edit().putInt(KEY_AUTO_MISSES, misses + 1).apply()
+        AppLog.i("CarPlay wireless: starting, $reason (automatic start ${misses + 1} since the last session)")
         CarPlayLauncher.openWireless(context, reason)
     }
 

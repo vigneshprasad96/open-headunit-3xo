@@ -1028,6 +1028,8 @@ object HomeUiHelper {
             visibility = if (idle) View.GONE else View.VISIBLE
             setTag(R.id.sw_idle_hidden, idle)
         }
+        // Aurora's slim tile says what to do while idle, where the other looks show only the logo.
+        rootView.findViewById<View>(R.id.aurora_aa_hint)?.visibility = if (idle) View.VISIBLE else View.GONE
 
         val countdown = rootView.findViewById<TextView>(R.id.home_countdown)
         val counting = countdown?.visibility == View.VISIBLE

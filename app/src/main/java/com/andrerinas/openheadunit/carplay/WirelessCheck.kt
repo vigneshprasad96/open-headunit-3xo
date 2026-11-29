@@ -40,7 +40,13 @@ object WirelessCheck {
 
     enum class Level { OK, WARN, FAIL, INFO }
 
-    data class Row(val level: Level, val title: String, val detail: String)
+    /**
+     * What a row is about. Essential rows (identity, Wi-Fi) must pass for either Bluetooth route;
+     * Android Bluetooth and the car's module are two routes, and one of them working is enough.
+     */
+    enum class Group { ESSENTIAL, ANDROID_BT, MODULE, OTHER }
+
+    data class Row(val level: Level, val title: String, val detail: String, val group: Group = Group.OTHER)
 
     class Result(val rows: List<Row>, val verdict: Level, val summary: String, val at: Long) {
         fun asText(): String = buildString {
@@ -52,19 +58,23 @@ object WirelessCheck {
     /** The iPhone's iAP2 service over Bluetooth, the one DiPlay connects to first. */
     private const val IAP2_IPHONE_UUID = "00000000-deca-fade-deca-deafdecacafe"
     private const val CONNECT_TIMEOUT_MS = 12_000L
+    /** How long each module enable_type is watched for the iPhone. */
+    private const val MODULE_PROBE_MS = 12_000L
     private const val PREFS = "carplay_wireless_check"
     private const val KEY_LAST = "last_result"
 
     fun run(context: Context, talkToIphone: Boolean = true): Result {
         val c = context.applicationContext
         val rows = mutableListOf<Row>()
+        var group = Group.ESSENTIAL
         fun add(level: Level, title: Int, detail: String) {
-            rows += Row(level, c.getString(title), detail)
+            rows += Row(level, c.getString(title), detail, group)
         }
 
         // --- The CarPlay identity ---------------------------------------------------------------
         if (CarPlayLauncher.hasIdentity(c)) add(Level.OK, R.string.cpw_check_identity, c.getString(R.string.cpw_check_identity_ok))
         else add(Level.FAIL, R.string.cpw_check_identity, c.getString(R.string.cpw_check_identity_missing))
+        group = Group.ANDROID_BT
 
         // --- Android's own Bluetooth ------------------------------------------------------------
         val adapter = CarPlayWireless.adapter(c)
@@ -140,7 +150,37 @@ object WirelessCheck {
             }
         }
 
+        // --- The car's own Bluetooth module (the other route) ---------------------------------------
+        group = Group.MODULE
+        var moduleAnswered = false
+        val moduleReachable = ModuleCarPlayRoute.daemonReachable()
+        val moduleEvidence = runCatching { com.andrerinas.openheadunit.utils.BluetoothHelper.externalBtEvidence }.getOrNull()
+        when {
+            !moduleReachable -> add(Level.INFO, R.string.cpw_check_module_route,
+                c.getString(R.string.cpw_check_module_unreachable, moduleEvidence ?: c.getString(R.string.cpw_check_module_no_markers)))
+            !talkToIphone -> add(Level.INFO, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_module_reachable))
+            OpenHeadunitBridge.screenOpen() || OpenHeadunitBridge.sessionActive() ->
+                add(Level.INFO, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_link_skipped_session))
+            else -> for (type in ModuleCarPlayRoute.ENABLE_TYPES) {
+                val probe = ModuleCarPlayRoute.probe(type, MODULE_PROBE_MS)
+                AppLog.i("CarPlay wireless check: module enable_type=$type linked=${probe.linked} iap2=${probe.iap2} " +
+                    "bytes=${probe.firstBytes} frames=${probe.frames}")
+                val frames = probe.frames.take(3).joinToString("; ").ifEmpty { "-" }
+                when {
+                    probe.iap2 -> {
+                        moduleAnswered = true
+                        add(Level.OK, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_module_iap2, type, probe.firstBytes))
+                    }
+                    probe.linked -> add(Level.WARN, R.string.cpw_check_module_route,
+                        c.getString(R.string.cpw_check_module_linked, type, probe.firstBytes ?: "-", frames))
+                    else -> add(Level.WARN, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_module_no_link, type, frames))
+                }
+                if (moduleAnswered) break
+            }
+        }
+
         // --- Wi-Fi --------------------------------------------------------------------------------
+        group = Group.ESSENTIAL
         val pm = c.packageManager
         val wifi = runCatching { c.getSystemService(WifiManager::class.java) }.getOrNull()
         val wifiOn = runCatching { wifi?.isWifiEnabled }.getOrNull() == true
@@ -174,6 +214,7 @@ object WirelessCheck {
         }
 
         // --- Location (Android 6 to 12 tie Wi-Fi Direct and Bluetooth search to it) ---------------
+        group = Group.OTHER
         if (Build.VERSION.SDK_INT in 23..32) {
             val granted = ContextCompat.checkSelfPermission(c, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
             val serviceOn = runCatching {
@@ -193,13 +234,23 @@ object WirelessCheck {
         if (topway) add(Level.INFO, R.string.cpw_check_module, c.getString(R.string.cpw_check_module_info))
 
         // --- Verdict --------------------------------------------------------------------------------
-        val firstFail = rows.firstOrNull { it.level == Level.FAIL }
+        // Essential rows decide alone; of the two Bluetooth routes, one answering is enough.
+        val now = System.currentTimeMillis()
+        val essentialFail = rows.firstOrNull { it.level == Level.FAIL && it.group == Group.ESSENTIAL }
+        val androidFail = rows.firstOrNull { it.level == Level.FAIL && it.group == Group.ANDROID_BT }
+        val essentialWarn = rows.any { it.level == Level.WARN && it.group == Group.ESSENTIAL }
+        val route = when {
+            iphoneAnswered -> c.getString(R.string.cpw_check_route_android)
+            moduleAnswered -> c.getString(R.string.cpw_check_route_module)
+            else -> null
+        }
         val result = when {
-            firstFail != null -> Result(rows, Level.FAIL, c.getString(R.string.cpw_check_verdict_fail, firstFail.title), System.currentTimeMillis())
-            iphoneAnswered && rows.none { it.level == Level.WARN } ->
-                Result(rows, Level.OK, c.getString(R.string.cpw_check_verdict_ok), System.currentTimeMillis())
-            iphoneAnswered -> Result(rows, Level.WARN, c.getString(R.string.cpw_check_verdict_ok_but), System.currentTimeMillis())
-            else -> Result(rows, Level.WARN, c.getString(R.string.cpw_check_verdict_unproven), System.currentTimeMillis())
+            essentialFail != null -> Result(rows, Level.FAIL, c.getString(R.string.cpw_check_verdict_fail, essentialFail.title), now)
+            route != null && !essentialWarn -> Result(rows, Level.OK, c.getString(R.string.cpw_check_verdict_ok_route, route), now)
+            route != null -> Result(rows, Level.WARN, c.getString(R.string.cpw_check_verdict_ok_route_but, route), now)
+            androidFail != null && !moduleReachable ->
+                Result(rows, Level.FAIL, c.getString(R.string.cpw_check_verdict_no_route, androidFail.title), now)
+            else -> Result(rows, Level.WARN, c.getString(R.string.cpw_check_verdict_unproven), now)
         }
         AppLog.i(result.asText())
         if (talkToIphone) {

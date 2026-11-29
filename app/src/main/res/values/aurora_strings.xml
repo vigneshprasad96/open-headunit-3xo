@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Aurora home (fragment_home_aurora), and the CarPlay tile's wireless lines in every look -->
+<resources>
+    <string name="au_now_playing">Now playing</string>
+    <string name="au_radio">Radio</string>
+    <string name="au_apps">Apps</string>
+    <string name="au_apps_detail">Car apps · hold for all</string>
+    <string name="au_sound_detail">EQ and balance</string>
+    <string name="au_aa_hint">Plug in a phone</string>
+
+    <string name="au_cp_status_wireless">CarPlay · Wireless</string>
+    <string name="au_cp_status_usb">CarPlay · USB</string>
+    <string name="au_cp_status_ready">CarPlay ready</string>
+    <string name="au_cp_live_wireless">Wireless</string>
+    <string name="au_cp_live_usb">USB</string>
+
+    <string name="cpw_card_ready">%1$s ready</string>
+    <string name="cpw_card_ready_sub">Wireless · tap to connect</string>
+</resources>

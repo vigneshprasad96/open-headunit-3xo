@@ -20,9 +20,20 @@ notices are in [`licenses/`](licenses/). CarPlay is Apple's; this is not an Appl
   for Android phones). While CarPlay runs the card reads "Connected" and "Back to CarPlay".
 - **Home button**: a round button in the top corner away from the driver, over CarPlay as over
   Android Auto, goes back to the home with CarPlay still running. Back and CarPlay's car icon do too.
-- **Wired only.** The unit's Bluetooth belongs to its own module (gocsdk), so wireless CarPlay
-  cannot work. `CarPlayLauncher.applyCarDefaultsOnce` switches DiPlay to USB, copies the
-  right-hand-drive setting, and sets the car's name and make where DiPlay would say "DiPlay"/"BYD".
+- **Wired, and wireless when the driver turns it on** (experimental). The unit's Bluetooth for calls
+  and music is its own module, which `android.bluetooth` cannot reach, so wireless CarPlay has two
+  Bluetooth routes (`CarPlayWireless.Route`):
+  - *Android Bluetooth*: DiPlay's own path, when the unit also has a working Android Bluetooth and
+    the iPhone is paired with it (`IphonePairingDialog`).
+  - *Car's Bluetooth module*: `ModuleCarPlayRoute` asks the vendor daemon `gocsdk_zj`
+    (127.0.0.1:3152, the channel of the Android Auto ZBT route) for a CarPlay link and hands its raw
+    RFCOMM bytes to DiPlay through `OpenHeadunitFlags.moduleRoute`. `enable_type` 1 and 3 are tried;
+    which one carries CarPlay is unconfirmed.
+  `WirelessCheck` ("Check this head unit") tests both in the car. Wi-Fi is DiPlay's Wi-Fi Direct by
+  default, or the car hotspot. `CarPlayLauncher.applyCarDefaultsOnce` keeps USB until the driver
+  turns wireless on, copies the right-hand-drive setting, and sets the car's name and make where
+  DiPlay would say "DiPlay"/"BYD". Wireless CarPlay *adapters* cannot work: they need the unit's USB
+  port in device mode.
 - **First connection** asks for: USB access (choose "always"), the local VPN (it only carries the
   USB link to the iPhone), microphone, and "Trust" on the iPhone.
 - **Steering wheel**: next / previous / play-pause reach CarPlay through the unit firmware's media
@@ -114,7 +125,17 @@ Kept as close to upstream as possible so a newer DiPlay can be copied over:
   - two lines in `CarPlayBackgroundSession` tell `OpenHeadunitBridge` when a session starts and ends.
 - `ui/.../DiPlaySessionService.kt`: the notification is titled with the car's name.
 - `ui/.../DiagnosticExportStore.kt`: reports go to `Downloads/OpenHeadunit`.
-- `ui/.../OpenHeadunitBridge.kt`, `ui/.../CarPlaySettings.kt`: new, the app's window into CarPlay.
+- `ui/.../OpenHeadunitBridge.kt`, `ui/.../CarPlaySettings.kt`: new, the app's window into CarPlay
+  (including the wireless settings and the report's extra lines).
+- `ui/.../CarPlayHostActivity.kt`: `AirPlayConfig.entertainmentSampleRate` from
+  `OpenHeadunitFlags.entertainmentSampleRate` (44.1 kHz when the unit runs at it and the driver chose it).
+- `engine/.../OpenHeadunitFlags.kt`: new, the host's switches (`moduleRoute`, `onBluetoothHandoff`,
+  `entertainmentSampleRate`, `callsOnMediaPath`, `phoneLogCapture`).
+- `engine/.../orchestration/CarPlayController.kt`:
+  - `onBluetoothHandoff` is called for wireless sessions too (the module lets go of the iPhone);
+  - `runWireless` skips Android's Bluetooth checks and takes its iAP2 bytes from
+    `OpenHeadunitFlags.moduleRoute` when the host set it;
+  - `isWireless()` for the host.
 - `ui/consumer-rules.pro`: new, keeps DiPlay's classes whole under R8 (DiPlay ships unshrunk).
 - Tests were not copied.
 

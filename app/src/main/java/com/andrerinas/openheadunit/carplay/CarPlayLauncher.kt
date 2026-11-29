@@ -140,10 +140,11 @@ object CarPlayLauncher {
             AppLog.i("CarPlay: wireless start ($reason) skipped, CarPlay is already open")
             return false
         }
-        if (CarPlaySettings.iphoneAddress(context) == null) {
-            AppLog.w("CarPlay: wireless start ($reason) without a chosen iPhone")
+        if (!CarPlayWireless.configured(context)) {
+            AppLog.w("CarPlay: wireless start ($reason) without a chosen iPhone or Bluetooth route")
             return false
         }
+        CarPlayWireless.applyRoute(context)
         CarPlaySettings.setNextStartWireless(context, true)
         AppLog.i("CarPlay: opening wireless CarPlay ($reason)")
         open(context, null)

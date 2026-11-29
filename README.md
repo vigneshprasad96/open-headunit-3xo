@@ -26,11 +26,12 @@ own Bluetooth, FM radio and steering-wheel buttons.
 6. [Connecting your phone to Android Auto](#connecting-your-phone-to-android-auto)
 7. [Using the car home screen](#using-the-car-home-screen)
 8. [Wireless Android Auto](#wireless-android-auto)
-9. [Settings](#settings)
-10. [Troubleshooting](#troubleshooting)
-11. [Building from source](#building-from-source)
-12. [Getting updates from the original project](#getting-updates-from-the-original-project)
-13. [Credits and license](#credits-and-license)
+9. [Wireless Apple CarPlay](#wireless-apple-carplay)
+10. [Settings](#settings)
+11. [Troubleshooting](#troubleshooting)
+12. [Building from source](#building-from-source)
+13. [Getting updates from the original project](#getting-updates-from-the-original-project)
+14. [Credits and license](#credits-and-license)
 
 ---
 
@@ -56,8 +57,23 @@ own Bluetooth, FM radio and steering-wheel buttons.
 - Unplugging the phone goes straight back to the home screen, with no pop-ups.
 - Faster connection start and a much smoother UI on the unit's GPU.
 
+**Apple CarPlay, wired and wireless**
+- Wired CarPlay as in 2.0.0. **Wireless CarPlay** (experimental) over the unit's Android Bluetooth
+  or through the car's own Bluetooth module, with Wi-Fi Direct or the car hotspot. See
+  [Wireless Apple CarPlay](#wireless-apple-carplay).
+- **Check this head unit** (Settings → Apple CarPlay) tests, in the car, whether wireless CarPlay can
+  work and says what is missing.
+
+**Sound**
+- **Hi-Fi** on the Sound screen: flat equalizer and loudness off in one tap, keeping balance, fader
+  and subwoofer.
+- CarPlay music at the unit's own sample rate (44.1 kHz) when the unit runs at it, so Android does
+  not convert it. Android Auto over USB and wired CarPlay already send uncompressed audio.
+- **Speakers** on the Sound screen explains front-speakers-only music (TopWay's navigation-app mix)
+  and opens the settings where it is fixed.
+
 **Cleaned-up settings**
-- USB only. All wireless and "self mode" options are removed.
+- Android Auto is USB only. Its wireless and "self mode" options are removed.
 - Debug and advanced options are hidden until you tap **Version** seven times.
 - A setup wizard walks new users through the whole car integration.
 
@@ -277,6 +293,44 @@ Motorola MA1 or Carlinkit) plugged into the head unit's USB port:
 The head unit sees the adapter as a phone on USB, so everything in this guide works the same.
 Calls and Bluetooth music can stay on the car's own Bluetooth.
 
+## Wireless Apple CarPlay
+
+> **Experimental.** It could not be tried in the car before release: run **Check this head unit**
+> first and send its result (and a CarPlay report) with any problem.
+
+Wireless CarPlay starts over Bluetooth, then moves to Wi-Fi. The unit's Bluetooth for calls and
+music is a separate module that apps cannot use directly, so there are two ways to start it:
+
+| Bluetooth for CarPlay | How it works | What you do |
+|---|---|---|
+| **Android Bluetooth** | The unit's own Android Bluetooth, if it has a working one. | Pair the iPhone with the unit's *Android* Bluetooth (the iPhone row offers it). This is a second pairing; the one in TopWay's Bluetooth app does not count. |
+| **Car's Bluetooth module** | The module's vendor service carries CarPlay's start, as TopWay's own CarPlay app does. | Nothing extra: the iPhone stays paired with the car's Bluetooth as for calls. |
+
+> Wireless CarPlay **adapters** (Carlinkit, Ottocast and similar) do **not** work with this app: they
+> need the unit's USB port to act as a device, which needs system access.
+
+### Setting it up
+
+1. **Head Unit Settings → Apple CarPlay → Check this head unit**, with the iPhone near, unlocked and
+   its Bluetooth on. Allow what it asks. It says which Bluetooth way works (or why neither does),
+   whether the Wi-Fi has 5 GHz, and what is missing.
+2. Turn on **Wireless CarPlay** and pick **Bluetooth for CarPlay** as the check recommends.
+   - Android Bluetooth: tap **iPhone**, then **Pair a new iPhone**. On the iPhone open
+     **Settings → Bluetooth** and keep it open; tap the iPhone in the list and confirm the code on both.
+3. Leave **Wi-Fi for CarPlay** on **Wi-Fi Direct** (no hotspot to set up). If the check says the unit
+   has no Wi-Fi Direct, choose **Car hotspot** and enter its name and password as set in Android's
+   hotspot settings.
+4. Tap the CarPlay tile on the home screen. The first time, allow location and the other prompts, and
+   tap **Use CarPlay** on the iPhone.
+
+From then on CarPlay starts by itself when the iPhone's Bluetooth connects (**Start by itself**).
+Plugging the iPhone in switches to USB; unplugging it goes back to wireless while it is still in the
+car. While CarPlay runs, the car's Bluetooth lets go of the iPhone so calls come through CarPlay, and
+takes it back afterwards.
+
+**Wi-Fi.** These units usually have 2.4 GHz Wi-Fi only. CarPlay works over it but the picture and
+sound may stutter; lower **Frame rate** or raise **Music buffer (wireless)** if they do.
+
 ## Settings
 
 Open them from the home menu: **Head Unit Settings**.
@@ -307,6 +361,9 @@ original gamepad keymap. Tap it seven times again to hide them.
 | No sound from Bluetooth music after starting the car | Make sure the phone is connected to the car's Bluetooth. Play/pause on the Now Playing card wakes it up. |
 | Home button opens the old TopWay launcher | **Head Unit Settings → More Features → Default Home App**, choose Open Headunit. |
 | Need logs for a bug report | Unlock developer settings (tap Version seven times), then use log capture and **Export Logs** in the **Debug** section. |
+| Wireless CarPlay does not start | Run **Settings → Apple CarPlay → Check this head unit** with the iPhone near and unlocked, and follow the rows marked ! or ✕. Then save a CarPlay report (same tab) for a bug report. |
+| Android Auto or CarPlay music only from the front speakers | TopWay plays the navigation app's sound on the front speakers. In Android **Settings**, choose another navigation app (usually under Car settings or Navigation). The **Speakers** button on the Sound screen explains it and opens Settings. |
+| CarPlay has no sound after turning on "Music at the unit's sample rate" | Turn it off again (Settings → Apple CarPlay → Sound and calls) and send a CarPlay report. |
 
 ## Building from source
 

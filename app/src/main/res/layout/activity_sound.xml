@@ -44,6 +44,19 @@
                     android:layout_width="0dp"
                     android:layout_height="1dp"
                     android:layout_weight="1" />
+                <!-- Flat, no loudness, the presets' Normal: the processor out of the music's way. -->
+                <TextView
+                    android:id="@+id/sound_hifi"
+                    style="@style/SwText.Chip"
+                    android:layout_height="26dp"
+                    android:layout_marginRight="8dp"
+                    android:background="?attr/uiChipAccentBg"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:paddingLeft="8dp"
+                    android:paddingRight="8dp"
+                    android:text="@string/sound_hifi"
+                    android:textColor="?attr/uiAccent" />
                 <TextView
                     android:id="@+id/sound_reset"
                     style="@style/SwText.Chip"
@@ -93,6 +106,18 @@
                     android:layout_width="0dp"
                     android:layout_height="1dp"
                     android:layout_weight="1" />
+                <!-- Why music may come from the front speakers only (TopWay's navigation-app mix). -->
+                <TextView
+                    android:id="@+id/sound_speakers"
+                    style="@style/SwText.Chip"
+                    android:layout_height="26dp"
+                    android:layout_marginRight="8dp"
+                    android:background="?attr/uiChipBg"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:paddingLeft="8dp"
+                    android:paddingRight="8dp"
+                    android:text="@string/sound_speakers" />
                 <TextView
                     android:id="@+id/sound_centre"
                     style="@style/SwText.Chip"

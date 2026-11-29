@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The rounded square behind a tile icon (Apps, Sound, Android Auto) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <corners android:radius="16dp" /><solid android:color="@color/au_tile" />
+</shape>

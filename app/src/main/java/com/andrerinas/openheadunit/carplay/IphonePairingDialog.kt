@@ -165,6 +165,7 @@ class IphonePairingDialog(private val activity: Activity, private val onChosen: 
     private fun select(device: BluetoothDevice) {
         val name = CarPlayWireless.name(device)
         CarPlaySettings.setIphone(activity, device.address, name)
+        CarPlayWireless.resetAutoMisses(activity)
         AppLog.i("CarPlay: iPhone for wireless CarPlay chosen: $name")
         ToastUtils.showToast(activity, activity.getString(R.string.cpw_pair_chosen, name), Toast.LENGTH_LONG, force = true)
         onChosen()

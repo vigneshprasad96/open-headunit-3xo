@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The Aurora home's Apple CarPlay tile, the biggest connection tile. Same ids as view_sw_carplay_card
+    (CarPlayHomeCard paints it); carplay_glyph turns to the accent and carplay_live shows "Wireless" or
+    "USB" while CarPlay runs. The whole tile is the button.
+-->
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/carplay_card"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/uiCardBg"
+    android:foreground="?attr/uiCardPress"
+    android:clickable="true"
+    android:focusable="true"
+    android:contentDescription="@string/carplay_title">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingLeft="22dp"
+        android:paddingRight="20dp"
+        android:paddingTop="18dp"
+        android:paddingBottom="14dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+            <TextView
+                style="@style/SwText"
+                android:fontFamily="@font/inter_semibold"
+                android:text="@string/carplay_title"
+                android:textColor="@color/au_text_3"
+                android:textSize="13sp" />
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+            <LinearLayout
+                android:id="@+id/carplay_live"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:visibility="gone">
+                <View
+                    android:layout_width="8dp"
+                    android:layout_height="8dp"
+                    android:background="@drawable/au_status_dot" />
+                <TextView
+                    android:id="@+id/carplay_live_text"
+                    style="@style/SwText"
+                    android:layout_marginLeft="6dp"
+                    android:fontFamily="@font/inter_semibold"
+                    android:textColor="@color/au_accent"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="116dp"
+            android:layout_height="116dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="10dp">
+            <View
+                android:id="@+id/carplay_pulse"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/au_ring"
+                android:visibility="invisible" />
+            <FrameLayout
+                android:id="@+id/carplay_glyph"
+                android:layout_width="92dp"
+                android:layout_height="92dp"
+                android:layout_gravity="center"
+                android:background="@drawable/au_glyph_bg">
+                <ImageView
+                    android:id="@+id/carplay_logo"
+                    android:layout_width="44dp"
+                    android:layout_height="47dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    app:srcCompat="@drawable/sw_ic_carplay"
+                    app:tint="@color/au_text" />
+            </FrameLayout>
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/carplay_title"
+            style="@style/SwText"
+            android:layout_width="match_parent"
+            android:layout_marginTop="10dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/inter_semibold"
+            android:gravity="center"
+            android:textColor="@color/au_text"
+            android:textSize="20sp"
+            android:visibility="gone" />
+        <TextView
+            android:id="@+id/carplay_subtitle"
+            style="@style/SwText"
+            android:layout_width="match_parent"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/inter_medium"
+            android:gravity="center"
+            android:textColor="@color/au_text_2"
+            android:textSize="14sp"
+            android:visibility="gone" />
+    </LinearLayout>
+</FrameLayout>

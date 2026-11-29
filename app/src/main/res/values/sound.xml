@@ -27,4 +27,14 @@
     <string name="sound_other_chip">This car\'s sound processor (%1$s) is set in TopWay\'s EQ app.</string>
     <string name="sound_open_topway">Open TopWay EQ</string>
     <string name="sound_unavailable">The car\'s sound processor cannot be reached: %1$s</string>
+    <string name="sound_hifi">Hi-Fi</string>
+    <string name="sound_hifi_done">Hi-Fi: flat equalizer, loudness off. Balance, fader and subwoofer are kept.</string>
+    <string name="sound_speakers">Speakers</string>
+    <string name="sound_speakers_title">Music only from the front speakers?</string>
+    <string name="sound_speakers_text">TopWay plays the sound of the app chosen as the car\'s navigation app on the front speakers only, like voice prompts. If Open Headunit is that app, Android Auto and CarPlay music play from the front only.\n\nFix: open Settings, find the navigation app choice (usually under Car settings or Navigation) and pick another app, such as Google Maps.\n\n%1$s</string>
+    <string name="sound_speakers_found">This unit names Open Headunit there now (%1$s).</string>
+    <string name="sound_speakers_unknown">Where this unit keeps the choice is not known yet. A CarPlay report (Settings › Apple CarPlay) records what was found.</string>
+    <string name="sound_speakers_checking">Checking…</string>
+    <string name="sound_speakers_open">Open Settings</string>
+    <string name="sound_rate_line">Android plays at %1$s on this unit.</string>
 </resources>

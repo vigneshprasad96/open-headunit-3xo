@@ -123,6 +123,14 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
                 CarPlaySettings.setWirelessMusicBuffer(c, wirelessBuffers[it])
             })
         }
+        when (com.andrerinas.openheadunit.utils.AudioOutputInfo.nativeSampleRate(c)) {
+            44_100 -> items.add(toggle("cpMatchRate", R.string.cpa_match_rate, R.string.cpa_match_rate_desc,
+                com.andrerinas.openheadunit.carplay.CarPlaySession.matchUnitSampleRate(c)) {
+                com.andrerinas.openheadunit.carplay.CarPlaySession.setMatchUnitSampleRate(c, it)
+            })
+            48_000 -> items.add(SettingItem.InfoBanner("cpRate48", R.string.cpa_rate_48))
+            else -> Unit
+        }
         items.add(toggle("cpAudioFocus", R.string.cp_audio_focus, R.string.cp_audio_focus_desc, CarPlaySettings.audioFocus(c)) {
             CarPlaySettings.setAudioFocus(c, it)
         })
@@ -166,26 +174,40 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
         val wireless = CarPlaySettings.wireless(c)
         items.add(toggle("cpwWireless", R.string.cpw_wireless, R.string.cpw_wireless_desc, wireless) { on ->
             CarPlaySettings.setWireless(c, on)
-            if (on && CarPlaySettings.iphoneAddress(c) == null) activity()?.let { IphonePairingDialog(it, refresh).choose() }
+            CarPlayWireless.applyRoute(c)
+            CarPlayWireless.resetAutoMisses(c)
+            if (on && CarPlayWireless.route(c) == CarPlayWireless.Route.ANDROID_BLUETOOTH &&
+                CarPlaySettings.iphoneAddress(c) == null) activity()?.let { IphonePairingDialog(it, refresh).choose() }
         })
         if (wireless) {
-            val address = CarPlaySettings.iphoneAddress(c)
-            val iphoneValue = when {
-                address == null -> c.getString(R.string.cpw_iphone_none)
-                CarPlayWireless.chosenIphone(c) == null -> c.getString(R.string.cpw_iphone_unpaired, CarPlaySettings.iphoneName(c))
-                else -> CarPlaySettings.iphoneName(c)
+            val routes = CarPlayWireless.Route.entries
+            val routeLabels = listOf(R.string.cpw_route_android, R.string.cpw_route_module).map { c.getString(it) }
+            items.add(choice("cpwRoute", R.string.cpw_route, routeLabels, routes.indexOf(CarPlayWireless.route(c))) {
+                CarPlayWireless.setRoute(c, routes[it])
+                CarPlayWireless.resetAutoMisses(c)
+            })
+            if (CarPlayWireless.route(c) == CarPlayWireless.Route.CAR_MODULE) {
+                items.add(SettingItem.InfoBanner("cpwRouteModule", R.string.cpw_route_module_info))
+            } else {
+                val address = CarPlaySettings.iphoneAddress(c)
+                val iphoneValue = when {
+                    address == null -> c.getString(R.string.cpw_iphone_none)
+                    CarPlayWireless.chosenIphone(c) == null -> c.getString(R.string.cpw_iphone_unpaired, CarPlaySettings.iphoneName(c))
+                    else -> CarPlaySettings.iphoneName(c)
+                }
+                items.add(SettingItem.SettingEntry(
+                    stableId = "cpwIphone",
+                    nameResId = R.string.cpw_iphone,
+                    value = iphoneValue,
+                    onClick = { activity()?.let { IphonePairingDialog(it, refresh).choose() } },
+                ))
             }
-            items.add(SettingItem.SettingEntry(
-                stableId = "cpwIphone",
-                nameResId = R.string.cpw_iphone,
-                value = iphoneValue,
-                onClick = { activity()?.let { IphonePairingDialog(it, refresh).choose() } },
-            ))
 
             val modes = CarPlaySettings.WifiMode.entries
             val modeLabels = listOf(R.string.cpw_wifi_direct, R.string.cpw_wifi_hotspot).map { c.getString(it) }
             items.add(choice("cpwWifi", R.string.cpw_wifi, modeLabels, modes.indexOf(CarPlaySettings.wifiMode(c))) {
                 CarPlaySettings.setWifiMode(c, modes[it])
+                CarPlayWireless.resetAutoMisses(c)
             })
             if (CarPlaySettings.wifiMode(c) == CarPlaySettings.WifiMode.CAR_HOTSPOT) {
                 val name = CarPlaySettings.hotspotName(c)

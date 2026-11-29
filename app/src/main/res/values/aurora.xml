@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The Aurora look (UiTheme.Aurora): deep night with soft teal and violet light, dark frosted
+    cards with a hairline edge, Inter, and one accent for "live" (connected, playing). The accent is
+    au_accent alone: sky blue (#5AC8FA) or copper (#FFA552) are a one-line change.
+-->
+<resources>
+    <color name="au_bg">#FF06080D</color>
+    <color name="au_accent">#FF5AC8FA</color>
+    <color name="au_accent_soft">#295AC8FA</color>
+    <color name="au_accent_line">#8C5AC8FA</color>
+    <color name="au_accent_deep">#E61E5AC8</color>
+    <color name="au_text">#FFF4F6FA</color>
+    <color name="au_text_2">#A3EBF0FA</color>
+    <color name="au_text_3">#6BEBF0FA</color>
+    <color name="au_card">#0EFFFFFF</color>
+    <color name="au_card_line">#14FFFFFF</color>
+    <color name="au_tile">#14FFFFFF</color>
+    <color name="au_scrim">#B3020306</color>
+    <color name="au_divider">#14FFFFFF</color>
+    <color name="au_play">#FFFFFFFF</color>
+    <color name="au_play_icon">#FF0B0E14</color>
+</resources>

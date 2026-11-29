@@ -32,7 +32,7 @@
 
     <string name="cpw_check">Check this head unit</string>
     <string name="cpw_check_desc">Tests Android\'s Bluetooth, the iPhone and the Wi-Fi for wireless CarPlay, and says what is missing.</string>
-    <string name="cpw_check_running">Checking Bluetooth, the iPhone and Wi-Fi. With the iPhone near and its Bluetooth on, this takes up to half a minute…</string>
+    <string name="cpw_check_running">Checking Bluetooth, the iPhone and Wi-Fi. With the iPhone near, unlocked and its Bluetooth on, this takes up to a minute…</string>
     <string name="cpw_check_close">Close</string>
     <string name="cpw_check_crashed">The check stopped: %1$s</string>
 
@@ -41,13 +41,13 @@
     <string name="cpw_check_identity_missing">Missing from this build, so no iPhone can start CarPlay, wired or wireless. See carplay/README.md.</string>
 
     <string name="cpw_check_bluetooth">Android Bluetooth</string>
-    <string name="cpw_check_bluetooth_none">Android has no Bluetooth of its own on this unit. The car\'s Bluetooth is a separate module apps cannot use, so wireless CarPlay cannot start here. Use the cable, or a wireless CarPlay adapter in the USB port.</string>
+    <string name="cpw_check_bluetooth_none">Android has no Bluetooth of its own on this unit, so wireless CarPlay cannot start over Android Bluetooth. The car\'s Bluetooth module row below is the other way.</string>
     <string name="cpw_check_bluetooth_on">On. On the iPhone it shows as “%1$s”.</string>
     <string name="cpw_check_bluetooth_off">Off. Pair an iPhone (iPhone row) to turn it on, or turn it on in Android\'s settings.</string>
 
     <string name="cpw_check_sockets">Bluetooth connections</string>
     <string name="cpw_check_sockets_ok">Apps can open Bluetooth connections.</string>
-    <string name="cpw_check_sockets_missing">Android\'s Bluetooth on this unit cannot open connections for apps (it has no socket manager). Wireless CarPlay cannot start here. Use the cable, or a wireless CarPlay adapter.</string>
+    <string name="cpw_check_sockets_missing">Android\'s Bluetooth on this unit cannot open connections for apps (it has no socket manager), so wireless CarPlay cannot start over it. The car\'s Bluetooth module row below is the other way.</string>
     <string name="cpw_check_sockets_error">Opening a Bluetooth connection failed: %1$s</string>
 
     <string name="cpw_check_iphone">iPhone on Android Bluetooth</string>
@@ -59,7 +59,7 @@
 
     <string name="cpw_check_link">iPhone answers over Bluetooth</string>
     <string name="cpw_check_link_ok">Yes: the iPhone answered on its CarPlay channel in %1$d ms. Wireless CarPlay can start from here.</string>
-    <string name="cpw_check_link_unreal">No: Android\'s Bluetooth here “connects” in %1$d ms without reaching any phone. Its links are not real, so wireless CarPlay cannot start on this unit.</string>
+    <string name="cpw_check_link_unreal">No: Android\'s Bluetooth here “connects” in %1$d ms without reaching any phone. Its links are not real, so wireless CarPlay cannot start over it. The car\'s Bluetooth module row below is the other way.</string>
     <string name="cpw_check_link_timeout">The iPhone did not answer. Keep it near the unit with Bluetooth on and unlocked, then check again.</string>
     <string name="cpw_check_link_refused">The iPhone did not accept the connection (%1$s). Make sure it is paired with this unit (iPhone row) and its Bluetooth is on, then check again.</string>
     <string name="cpw_check_link_skipped_session">Not tested while CarPlay is open.</string>
@@ -86,10 +86,26 @@
     <string name="cpw_check_module">Car\'s own Bluetooth</string>
     <string name="cpw_check_module_info">The car\'s Bluetooth module keeps the iPhone for calls and music when CarPlay is not running. While CarPlay runs, it lets go of the iPhone so calls come through CarPlay.</string>
 
-    <string name="cpw_check_verdict_ok">Wireless CarPlay can work on this unit.</string>
-    <string name="cpw_check_verdict_ok_but">Wireless CarPlay can work on this unit. See the rows marked ! for what to improve.</string>
     <string name="cpw_check_verdict_fail">Wireless CarPlay cannot work as things are: see “%1$s”.</string>
-    <string name="cpw_check_verdict_unproven">Not proven yet. Do what the rows marked ! say, then check again with the iPhone near.</string>
+    <string name="cpw_check_verdict_ok_route">Wireless CarPlay can work on this unit, over %1$s.</string>
+    <string name="cpw_check_verdict_ok_route_but">Wireless CarPlay can work on this unit, over %1$s. See the rows marked ! for what to improve.</string>
+    <string name="cpw_check_verdict_no_route">Wireless CarPlay cannot start on this unit: Android\'s Bluetooth cannot reach the iPhone (see “%1$s”) and the car\'s Bluetooth module cannot be reached by apps.</string>
+    <string name="cpw_check_verdict_unproven">Not proven yet. Do what the rows marked ! say, then check again with the iPhone near and unlocked.</string>
+    <string name="cpw_check_route_android">Android Bluetooth (choose it in Bluetooth for CarPlay)</string>
+    <string name="cpw_check_route_module">the car\'s Bluetooth module (choose it in Bluetooth for CarPlay)</string>
+
+    <string name="cpw_check_module_route">CarPlay through the car\'s Bluetooth module</string>
+    <string name="cpw_check_module_unreachable">The module\'s service cannot be reached by apps on this unit (%1$s), so this way is closed.</string>
+    <string name="cpw_check_module_no_markers">no vendor Bluetooth service found</string>
+    <string name="cpw_check_module_reachable">The module\'s service answers. Run the full check with the iPhone near to test it.</string>
+    <string name="cpw_check_module_iap2">Yes: with mode %1$d the iPhone answered through the module with CarPlay data (%2$s). Choose the car\'s Bluetooth module in Bluetooth for CarPlay.</string>
+    <string name="cpw_check_module_linked">Mode %1$d: the module linked the phone but no CarPlay data came (%2$s). Frames: %3$s</string>
+    <string name="cpw_check_module_no_link">Mode %1$d: the module did not link the iPhone. Keep it connected to the car\'s Bluetooth (as for calls) and unlocked. Frames: %2$s</string>
+
+    <string name="cpw_route">Bluetooth for CarPlay</string>
+    <string name="cpw_route_android">Android Bluetooth (pair the iPhone with this unit)</string>
+    <string name="cpw_route_module">Car\'s Bluetooth module (experimental)</string>
+    <string name="cpw_route_module_info">CarPlay starts through the car\'s own Bluetooth, with the iPhone paired as for calls. No extra pairing. Experimental: run Check this head unit first.</string>
 
     <string name="cpw_pair_title">Pair an iPhone</string>
     <string name="cpw_pair_new">Pair a new iPhone…</string>
@@ -105,7 +121,12 @@
     <string name="cpw_pair_search_again">Search again</string>
     <string name="cpw_pair_bt_settings">Bluetooth settings</string>
     <string name="cpw_pair_no_bt_settings">This unit has no Android Bluetooth settings screen</string>
-    <string name="cpw_pair_no_bluetooth">Android has no Bluetooth on this unit, so wireless CarPlay cannot start here</string>
+    <string name="cpw_pair_no_bluetooth">Android has no Bluetooth on this unit. Choose the car\'s Bluetooth module in Bluetooth for CarPlay instead.</string>
     <string name="cpw_pair_allow_permission">Allow the permission, then tap again</string>
     <string name="cpw_pair_turning_on">Turning Bluetooth on…</string>
+
+    <!-- CarPlay music at the unit's own sample rate -->
+    <string name="cpa_match_rate">Music at the unit\'s sample rate (44.1 kHz)</string>
+    <string name="cpa_match_rate_desc">This unit\'s audio runs at 44.1 kHz and CarPlay sends 48 kHz, so Android converts every song on its way to the speakers. On: CarPlay sends 44.1 kHz, the rate most music is made at. Turn it off if CarPlay has no sound.</string>
+    <string name="cpa_rate_48">This unit\'s audio runs at 48 kHz, the rate CarPlay and Android Auto send: music reaches the car\'s sound processor unconverted.</string>
 </resources>

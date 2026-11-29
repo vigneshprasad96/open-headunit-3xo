@@ -112,4 +112,57 @@
         <item name="uiHomeButtonBg">@drawable/gl_home_button_bg</item>
     </style>
 
+    <!-- Aurora: deep night with teal and violet light, dark frosted cards, Inter, one accent (aurora.xml). -->
+    <style name="UiTheme.Aurora">
+        <item name="uiAccent">@color/au_text</item>
+        <item name="uiLive">@color/au_accent</item>
+        <item name="uiHighlight">@color/au_accent</item>
+        <item name="uiTextTitle">@color/au_text</item>
+        <item name="uiTextDate">@color/au_text_2</item>
+        <item name="uiTextSoft">@color/au_text_3</item>
+        <item name="uiTextIce">@color/au_text_2</item>
+        <item name="uiIconIdle">@color/au_text</item>
+        <item name="uiScale">@color/au_text_2</item>
+        <item name="uiScrim">@color/au_scrim</item>
+        <item name="uiDivider">@color/au_divider</item>
+        <item name="uiShadow">#00000000</item>
+        <item name="uiHighlightGlow">#665AC8FA</item>
+
+        <item name="uiFontDisplay">@font/inter_semibold</item>
+        <item name="uiFontLabel">@font/inter_semibold</item>
+        <item name="uiFontDigits">@font/inter_light</item>
+        <item name="uiFontDigitsBold">@font/inter_semibold</item>
+        <item name="uiFontDigitsMedium">@font/inter_medium</item>
+        <item name="uiCaps">false</item>
+        <item name="uiTrackingWide">0.01</item>
+        <item name="uiTracking">0</item>
+        <item name="uiTrackingTight">-0.02</item>
+
+        <item name="uiCardRadius">24dp</item>
+        <item name="uiCardBg">@drawable/au_card_bg</item>
+        <item name="uiCardPress">@drawable/au_card_press</item>
+        <item name="uiCardAltBg">@drawable/au_card_bg</item>
+        <item name="uiCardLiveBg">@drawable/au_card_live_bg</item>
+        <item name="uiBtnBg">@drawable/au_btn_bg</item>
+        <item name="uiChipBg">@drawable/au_chip_bg</item>
+        <item name="uiChipAccentBg">@drawable/au_chip_accent_bg</item>
+        <item name="uiDotTile">@drawable/gl_dot_tile</item>
+        <item name="uiBadgeBg">@drawable/gl_badge_bg</item>
+        <item name="uiHomePillBg">@drawable/gl_home_pill_bg</item>
+        <item name="uiMenuBg">@drawable/tv_menu_bg</item>
+        <item name="uiMenuBtnBg">@drawable/au_menu_btn_bg</item>
+        <item name="uiProgress">@drawable/gl_progress</item>
+        <item name="uiAvatarRing">@drawable/gl_avatar_ring</item>
+        <item name="uiAvatarBg">@drawable/tv_avatar_bg</item>
+        <item name="uiAlbumBg">@drawable/au_album_bg</item>
+        <item name="uiAnswerBg">@drawable/gl_answer_bg</item>
+        <item name="uiDeclineBg">@drawable/gl_decline_bg</item>
+        <item name="uiLogoGlow">@drawable/au_logo_glow</item>
+        <item name="uiStatusDot">@drawable/au_status_dot</item>
+        <item name="uiWaveform">@drawable/gl_waveform</item>
+        <item name="uiSeek">@drawable/gl_seek</item>
+        <item name="uiSeekThumb">@drawable/gl_seek_thumb</item>
+        <item name="uiHomeButtonBg">@drawable/gl_home_button_bg</item>
+    </style>
+
 </resources>

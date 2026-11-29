@@ -223,7 +223,12 @@ class HomeFragment : Fragment() {
         bento = null
         val bentoHome = App.provide(container.context).settings.homeLayoutBento
         LayoutInflater.from(container.context).inflate(
-            if (bentoHome) R.layout.fragment_home_bento else R.layout.fragment_home, container, true
+            when {
+                !bentoHome -> R.layout.fragment_home
+                // Aurora has its own arrangement of the same cards (fragment_home_aurora).
+                com.andrerinas.openheadunit.main.theme.UiTheme.isAurora(container.context) -> R.layout.fragment_home_aurora
+                else -> R.layout.fragment_home_bento
+            }, container, true
         )
         selfModeTile = container.findViewById(R.id.self_mode_button)
         usbTile = container.findViewById(R.id.usb_button)

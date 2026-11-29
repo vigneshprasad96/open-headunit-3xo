@@ -34,25 +34,52 @@ import kotlin.math.max
  */
 object SynthwaveScene {
 
-    class Pair(val width: Int, val height: Int, val glass: Boolean, val sharp: Bitmap, val blurred: Bitmap)
+    class Pair(val width: Int, val height: Int, val glass: Boolean, val sharp: Bitmap, val blurred: Bitmap, val aurora: Boolean = false)
 
     private var cached: Pair? = null
 
-    /** Main thread. */
-    fun get(resources: Resources, width: Int, height: Int, glass: Boolean = false): Pair {
-        cached?.let { if (it.width == width && it.height == height && it.glass == glass) return it }
+    /** Main thread. [aurora] paints the Aurora look's night sky instead (it counts as [glass] elsewhere). */
+    fun get(resources: Resources, width: Int, height: Int, glass: Boolean = false, aurora: Boolean = false): Pair {
+        cached?.let { if (it.width == width && it.height == height && it.glass == glass && it.aurora == aurora) return it }
         val density = resources.displayMetrics.density
         val sharp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(sharp)
         when {
+            aurora -> paintAurora(canvas, width, height)
             glass -> paintAmbient(canvas, width, height)
             !paintPhoto(resources, canvas, width, height) -> paint(canvas, width, height)
         }
         // A quarter-size copy blurred with three box passes: close to the mock's 22px backdrop blur.
         val small = Bitmap.createScaledBitmap(sharp, (width / 4).coerceAtLeast(1), (height / 4).coerceAtLeast(1), true)
         boxBlur(small, radius = (5 * density).toInt().coerceAtLeast(2), passes = 3)
-        return Pair(width, height, glass, sharp, small).also { cached = it }
+        return Pair(width, height, glass, sharp, small, aurora).also { cached = it }
     }
+
+    /**
+     * Aurora: near-black night with soft teal light low on the passenger side, violet high on the
+     * driver's side and a faint blue under the middle (the design mock's three glows).
+     */
+    private fun paintAurora(canvas: Canvas, width: Int, height: Int) {
+        canvas.drawColor(0xFF06080D.toInt())
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        for ((geometry, color) in AURORA_GLOWS) {
+            val rgb = color and 0x00FFFFFF
+            val alpha = color ushr 24
+            paint.shader = RadialGradient(geometry[0] * w, geometry[1] * h, geometry[2] * w,
+                intArrayOf(rgb or (alpha shl 24), rgb or ((alpha / 2) shl 24), Color.TRANSPARENT),
+                floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, w, h, paint)
+        }
+    }
+
+    /** Centre x, centre y (of the screen) and radius (of its width), with colour and peak alpha. */
+    private val AURORA_GLOWS = listOf(
+        floatArrayOf(0.10f, 0.96f, 0.46f) to 0x6B20C9B2,
+        floatArrayOf(0.90f, 0.02f, 0.48f) to 0x666254FF,
+        floatArrayOf(0.58f, 1.08f, 0.38f) to 0x423C6EFF,
+    )
 
     /** The mock's 160% saturation on frosted glass. */
     fun frostPaint(): Paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
@@ -233,6 +260,7 @@ class SynthwaveSceneDrawable(
     private val blurred: Boolean,
     private val veil: Int = Color.TRANSPARENT,
     private val glass: Boolean = false,
+    private val aurora: Boolean = false,
 ) : Drawable() {
     private val paint = if (blurred) SynthwaveScene.frostPaint() else Paint(Paint.FILTER_BITMAP_FLAG)
     private val src = Rect()
@@ -240,7 +268,7 @@ class SynthwaveSceneDrawable(
     override fun draw(canvas: Canvas) {
         val b = bounds
         if (b.isEmpty) return
-        val scene = SynthwaveScene.get(resources, b.width(), b.height(), glass)
+        val scene = SynthwaveScene.get(resources, b.width(), b.height(), glass, aurora)
         val bitmap = if (blurred) scene.blurred else scene.sharp
         src.set(0, 0, bitmap.width, bitmap.height)
         canvas.drawBitmap(bitmap, src, b, paint)

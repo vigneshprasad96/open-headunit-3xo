@@ -159,8 +159,18 @@ class BentoHomeController(
             root.findViewById(R.id.bento_tile_radio),
         )
         root.findViewById<SynthwaveBackdropView>(R.id.bento_call_backdrop)?.fullBlur = true
-        Synthwave.scope(root.findViewById(R.id.bento_music_scope))
+        // Aurora: no grid panel in Now Playing, and a Sound tile with its own frost.
+        root.findViewById<View>(R.id.bento_music_scope)?.let(Synthwave::scope)
         Synthwave.scope(root.findViewById(R.id.bento_call_scope))
+        root.findViewById<View>(R.id.bento_tile_sound)?.let { sound ->
+            root.findViewById<SynthwaveBackdropView>(R.id.bento_backdrop)?.frost(sound)
+            sound.setOnClickListener { SoundActivity.open(context) }
+            BentoUi.addPressFeedback(sound, focusScale = 1.02f)
+        }
+        root.findViewById<View>(R.id.bento_radio_play)?.let { play ->
+            play.setOnClickListener { if (radio.isPlaying) radio.stop() else radio.playInBackground() }
+            BentoUi.addPressFeedback(play)
+        }
 
         menuButton.setOnClickListener { if (menuScrim.visibility == View.VISIBLE) closeMenu() else openMenu() }
         menuScrim.setOnClickListener { closeMenu() }
@@ -240,6 +250,7 @@ class BentoHomeController(
         renderMusic()
         renderRadioTile()
         CarPlayHomeCard.paint(context, root)
+        CarPlayHomeCard.paintStatusChip(context, root)
         renderCall()
     }
 
@@ -279,6 +290,16 @@ class BentoHomeController(
         radioAm.alpha = if (radio.isFm) DIM_ALPHA else 1f
         radioFm.alpha = if (radio.isFm) 1f else DIM_ALPHA
         radioLevel.alpha = if (radio.isPlaying) 1f else DIM_ALPHA
+        // Aurora: the frequency in big digits, a play/stop button, and an accent edge while it plays.
+        root.findViewById<TextView>(R.id.bento_radio_freq)?.let { freq ->
+            freq.text = TopwayRadio.format(radio.band, radio.frequency)
+            root.findViewById<TextView>(R.id.bento_radio_unit)?.text = TopwayRadio.unitOf(radio.band)
+            root.findViewById<ImageView>(R.id.bento_radio_play_icon)?.setImageResource(
+                if (radio.isPlaying) R.drawable.sw_ic_pause else R.drawable.sw_ic_play)
+            root.findViewById<View>(R.id.bento_radio_play)?.isSelected = radio.isPlaying
+            root.findViewById<View>(R.id.bento_tile_radio)?.background =
+                UiTheme.drawable(context, if (radio.isPlaying) R.attr.uiCardLiveBg else R.attr.uiCardAltBg)
+        }
     }
 
     // --- Now Playing --------------------------------------------------------------------------
@@ -316,8 +337,13 @@ class BentoHomeController(
         nextButton.visibility = if (radioCard) View.GONE else View.VISIBLE
         val lit = !radioCard || radio.isPlaying
         playButton.isSelected = lit
-        ImageViewCompat.setImageTintList(playIcon, ColorStateList.valueOf(
-            if (lit) UiTheme.color(context, R.attr.uiHighlight) else ContextCompat.getColor(context, R.color.tv_white)))
+        ImageViewCompat.setImageTintList(playIcon, ColorStateList.valueOf(when {
+            // Aurora's play button is a white disc: a dark icon on it, dimmed while the source is off.
+            UiTheme.isAurora(context) -> ContextCompat.getColor(context, R.color.au_play_icon)
+            lit -> UiTheme.color(context, R.attr.uiHighlight)
+            else -> ContextCompat.getColor(context, R.color.tv_white)
+        }))
+        if (UiTheme.isAurora(context)) playButton.alpha = if (lit) 1f else 0.55f
         playButton.contentDescription = context.getString(if (radioCard) R.string.tv_radio_power else R.string.tv_play_pause)
         when (source) {
             Source.ANDROID_AUTO -> {
@@ -420,6 +446,35 @@ class BentoHomeController(
             musicArt.setImageDrawable(null)
             musicArtIcon.visibility = View.VISIBLE
         }
+        showAmbient(bitmap)
+    }
+
+    private var ambientSource: android.graphics.Bitmap? = null
+
+    /**
+     * Aurora: the album's colours across the whole Now Playing card. The art is shrunk to a few pixels
+     * and drawn back up with filtering, which gives a soft blur on any Android version for almost no
+     * work; a shade over it keeps the text readable.
+     */
+    private fun showAmbient(bitmap: android.graphics.Bitmap?) {
+        val ambient = root.findViewById<ImageView>(R.id.bento_music_ambient) ?: return
+        val shade = root.findViewById<View>(R.id.bento_music_ambient_shade)
+        if (bitmap == null || bitmap.isRecycled) {
+            ambientSource = null
+            ambient.setImageDrawable(null)
+            ambient.visibility = View.GONE
+            shade?.visibility = View.GONE
+            return
+        }
+        if (bitmap !== ambientSource) {
+            ambientSource = bitmap
+            val tiny = runCatching { android.graphics.Bitmap.createScaledBitmap(bitmap, 6, 6, true) }.getOrNull()
+            ambient.setImageDrawable(tiny?.let {
+                android.graphics.drawable.BitmapDrawable(context.resources, it).apply { isFilterBitmap = true }
+            })
+        }
+        ambient.visibility = View.VISIBLE
+        shade?.visibility = View.VISIBLE
     }
 
     // --- Call card ----------------------------------------------------------------------------

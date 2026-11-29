@@ -5118,6 +5118,8 @@ open class CarPlayHostActivity : ComponentActivity() {
             speechWithout8And16Khz = AirPlayPersistence.loadSpeechWithout8And16Khz(this),
             callAtCallRate = AirPlayPersistence.loadCallAtCallRate(this),
             disableAudioOutput = carBluetoothAudio,
+            // Open Headunit: the unit's own output rate when the driver chose to match it.
+            entertainmentSampleRate = com.shilapi.xcertplay.OpenHeadunitFlags.entertainmentSampleRate,
         )
     }
 

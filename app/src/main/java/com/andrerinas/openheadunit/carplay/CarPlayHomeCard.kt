@@ -41,17 +41,33 @@ object CarPlayHomeCard {
         val state = state()
         val live = state == State.RUNNING
         card.background = UiTheme.drawable(card.context, if (live) R.attr.uiCardLiveBg else R.attr.uiCardBg)
-        root.findViewById<ImageView>(R.id.carplay_logo)?.setColorFilter(
-            UiTheme.color(context, if (live) R.attr.uiLive else R.attr.uiIconIdle)
-        )
+        val glyph = root.findViewById<View>(R.id.carplay_glyph)
+        if (glyph != null) {
+            // Aurora: the logo stays white on its tile; the tile itself turns to the accent.
+            glyph.setBackgroundResource(if (live) R.drawable.au_glyph_live_bg else R.drawable.au_glyph_bg)
+            root.findViewById<View>(R.id.carplay_live)?.visibility = if (live) View.VISIBLE else View.GONE
+            root.findViewById<TextView>(R.id.carplay_live_text)?.setText(
+                if (OpenHeadunitBridge.sessionWireless()) R.string.au_cp_live_wireless else R.string.au_cp_live_usb)
+        } else {
+            root.findViewById<ImageView>(R.id.carplay_logo)?.setColorFilter(
+                UiTheme.color(context, if (live) R.attr.uiLive else R.attr.uiIconIdle)
+            )
+        }
         HomeUiHelper.setPulse(root.findViewById(R.id.carplay_pulse), live)
 
         val title = root.findViewById<TextView>(R.id.carplay_title)
         val subtitle = root.findViewById<TextView>(R.id.carplay_subtitle)
         val ice = UiTheme.color(context, R.attr.uiTextIce)
         val cyan = UiTheme.color(context, R.attr.uiLive)
+        val wirelessReady = state == State.IDLE && CarPlayWireless.configured(context)
         when (state) {
-            State.IDLE -> {
+            State.IDLE -> if (wirelessReady) {
+                // Wireless is set up: say so, and that a tap connects.
+                title?.visibility = View.VISIBLE
+                title?.text = context.getString(R.string.cpw_card_ready, readyName(context))
+                subtitle?.setText(R.string.cpw_card_ready_sub)
+                subtitle?.setTextColor(ice)
+            } else {
                 // The tile is the button: nothing under the logo until an iPhone connects.
                 title?.visibility = View.GONE
             }
@@ -68,6 +84,39 @@ object CarPlayHomeCard {
                 subtitle?.setTextColor(cyan)
             }
         }
-        subtitle?.visibility = if (state == State.IDLE) View.GONE else View.VISIBLE
+        subtitle?.visibility = if (state == State.IDLE && !wirelessReady) View.GONE else View.VISIBLE
+    }
+
+    /** The iPhone's name for "… ready": the chosen one on Android Bluetooth, else just "iPhone". */
+    private fun readyName(context: Context): String =
+        if (CarPlayWireless.route(context) == CarPlayWireless.Route.ANDROID_BLUETOOTH)
+            com.shilapi.xcertplay.CarPlaySettings.iphoneName(context)
+        else context.getString(R.string.carplay_phone)
+
+    /**
+     * Aurora's top bar: "CarPlay · Wireless" (or USB) in the accent while CarPlay runs, "CarPlay
+     * ready" when wireless is set up, nothing otherwise. Absent from the other looks' layouts.
+     */
+    fun paintStatusChip(context: Context, root: View) {
+        val chip = root.findViewById<View>(R.id.bento_status_carplay) ?: return
+        val text = root.findViewById<TextView>(R.id.bento_status_carplay_text)
+        val icon = root.findViewById<ImageView>(R.id.bento_status_carplay_icon)
+        val state = state()
+        val (label, live) = when {
+            state == State.RUNNING -> (if (OpenHeadunitBridge.sessionWireless()) R.string.au_cp_status_wireless
+                else R.string.au_cp_status_usb) to true
+            CarPlayWireless.configured(context) -> R.string.au_cp_status_ready to false
+            else -> 0 to false
+        }
+        if (label == 0) {
+            chip.visibility = View.GONE
+            return
+        }
+        chip.visibility = View.VISIBLE
+        chip.setBackgroundResource(if (live) R.drawable.au_chip_accent_bg else R.drawable.au_chip_bg)
+        val color = ContextCompat.getColor(context, if (live) R.color.au_accent else R.color.au_text_2)
+        text?.setText(label)
+        text?.setTextColor(color)
+        icon?.setColorFilter(color)
     }
 }

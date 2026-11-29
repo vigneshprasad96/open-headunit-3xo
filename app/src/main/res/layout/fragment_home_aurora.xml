@@ -1,0 +1,932 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The Aurora home (UiTheme.AURORA), from the approved design mock (1280x480): dark frosted cards over
+    a night sky with soft aurora light, Inter, one accent.
+
+    Top bar: the menu, the time and date; on the right the CarPlay status chip, the Bluetooth phone and
+    Wi-Fi. Three columns under it, the driver's side on the right:
+      - Now Playing, whose background takes the album's colours (bento_music_ambient);
+      - Apple CarPlay (view_aurora_carplay_card, CarPlayHomeCard) over Android Auto
+        (view_aurora_aa_card, HomeFragment's connection card);
+      - Radio with its frequency and play button, over Apps and Sound.
+
+    Every id fragment_home_bento has is here, so BentoHomeController and HomeFragment drive it the same
+    way; the menu, the hidden helpers and the call card below are that layout's, unchanged.
+-->
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/bento_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <com.andrerinas.openheadunit.main.synthwave.SynthwaveBackdropView
+        android:id="@+id/bento_backdrop"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no" />
+
+    <!-- Top bar -->
+    <LinearLayout
+        android:id="@+id/bento_top_bar"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginLeft="16dp"
+        android:layout_marginRight="18dp"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <ImageView
+            android:id="@+id/bento_menu_button"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:padding="10dp"
+            android:background="?attr/uiMenuBtnBg"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="@string/tv_menu"
+            app:srcCompat="@drawable/sw_ic_menu" />
+
+        <TextView
+            android:id="@+id/bento_clock"
+            style="@style/SwText"
+            android:layout_marginLeft="14dp"
+            android:fontFamily="@font/inter_semibold"
+            android:letterSpacing="-0.02"
+            android:textColor="@color/au_text"
+            android:textSize="28sp" />
+
+        <TextView
+            android:id="@+id/bento_date"
+            style="@style/SwText"
+            android:layout_marginLeft="14dp"
+            android:fontFamily="@font/inter_medium"
+            android:textColor="@color/au_text_2"
+            android:textSize="15sp" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <!-- CarPlay status: "CarPlay · Wireless" while it runs, "CarPlay ready" when set up -->
+        <LinearLayout
+            android:id="@+id/bento_status_carplay"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginRight="16dp"
+            android:background="@drawable/au_chip_bg"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="12dp"
+            android:paddingRight="12dp"
+            android:visibility="gone">
+            <ImageView
+                android:id="@+id/bento_status_carplay_icon"
+                android:layout_width="13dp"
+                android:layout_height="14dp"
+                android:importantForAccessibility="no"
+                app:srcCompat="@drawable/sw_ic_carplay"
+                app:tint="@color/au_text_2" />
+            <TextView
+                android:id="@+id/bento_status_carplay_text"
+                style="@style/SwText"
+                android:layout_marginLeft="7dp"
+                android:fontFamily="@font/inter_semibold"
+                android:textColor="@color/au_text_2"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/bento_status_bt"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:importantForAccessibility="no"
+            app:srcCompat="@drawable/sw_ic_bluetooth" />
+
+        <ImageView
+            android:id="@+id/bento_status_wifi"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginLeft="16dp"
+            android:importantForAccessibility="no"
+            app:srcCompat="@drawable/sw_ic_wifi" />
+
+    </LinearLayout>
+
+    <!-- The three columns -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginLeft="16dp"
+        android:layout_marginRight="16dp"
+        android:layout_marginTop="64dp"
+        android:layout_marginBottom="16dp"
+        android:orientation="horizontal"
+        android:baselineAligned="false">
+
+        <!-- Now Playing: Android Auto's song while projecting, else the car's radio or Bluetooth audio -->
+        <FrameLayout
+            android:id="@+id/bento_music_card"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="560"
+            android:background="?attr/uiCardBg"
+            android:foreground="?attr/uiCardPress"
+            android:clickable="true"
+            android:focusable="true">
+
+            <!-- The album's colours, blurred, under a shade (BentoHomeController.showArt) -->
+            <ImageView
+                android:id="@+id/bento_music_ambient"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitXY"
+                android:importantForAccessibility="no"
+                android:visibility="gone" />
+            <View
+                android:id="@+id/bento_music_ambient_shade"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/au_ambient_shade"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:paddingLeft="22dp"
+                android:paddingRight="22dp"
+                android:paddingTop="18dp"
+                android:paddingBottom="16dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="26dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+                    <TextView
+                        style="@style/SwText"
+                        android:fontFamily="@font/inter_semibold"
+                        android:text="@string/au_now_playing"
+                        android:textColor="@color/au_text_3"
+                        android:textSize="13sp" />
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+                    <LinearLayout
+                        android:id="@+id/bento_music_chip"
+                        style="@style/SwChip">
+                        <ImageView
+                            android:id="@+id/bento_music_source_icon"
+                            android:layout_width="12dp"
+                            android:layout_height="12dp"
+                            android:layout_marginRight="4dp"
+                            android:importantForAccessibility="no"
+                            app:srcCompat="@drawable/sw_ic_bluetooth"
+                            app:tint="?attr/uiTextSoft" />
+                        <TextView
+                            android:id="@+id/bento_music_source"
+                            style="@style/SwText.Chip"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal">
+
+                    <FrameLayout
+                        android:layout_width="176dp"
+                        android:layout_height="176dp">
+                        <ImageView
+                            android:id="@+id/bento_music_art"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:background="?attr/uiAlbumBg"
+                            android:padding="1dp"
+                            android:scaleType="centerCrop"
+                            android:importantForAccessibility="no" />
+                        <ImageView
+                            android:id="@+id/bento_music_art_icon"
+                            android:layout_width="54dp"
+                            android:layout_height="54dp"
+                            android:layout_gravity="center"
+                            android:alpha="0.6"
+                            android:importantForAccessibility="no"
+                            app:srcCompat="@drawable/sw_ic_music"
+                            app:tint="@color/au_text" />
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginLeft="22dp"
+                        android:paddingTop="18dp"
+                        android:orientation="vertical">
+                        <TextView
+                            android:id="@+id/bento_music_title"
+                            style="@style/SwText"
+                            android:layout_width="match_parent"
+                            android:singleLine="true"
+                            android:ellipsize="marquee"
+                            android:marqueeRepeatLimit="marquee_forever"
+                            android:requiresFadingEdge="horizontal"
+                            android:fadingEdgeLength="16dp"
+                            android:fontFamily="@font/inter_semibold"
+                            android:letterSpacing="-0.015"
+                            android:textColor="@color/au_text"
+                            android:textSize="26sp" />
+                        <TextView
+                            android:id="@+id/bento_music_artist"
+                            style="@style/SwText"
+                            android:layout_width="match_parent"
+                            android:layout_marginTop="7dp"
+                            android:ellipsize="end"
+                            android:fontFamily="@font/inter_medium"
+                            android:textColor="@color/au_text_2"
+                            android:textSize="17sp" />
+                        <TextView
+                            android:id="@+id/bento_music_state"
+                            style="@style/SwText.Chip"
+                            android:layout_width="wrap_content"
+                            android:layout_height="22dp"
+                            android:layout_marginTop="10dp"
+                            android:background="?attr/uiChipBg"
+                            android:paddingLeft="9dp"
+                            android:paddingRight="9dp"
+                            android:textColor="@color/au_text_2"
+                            android:textSize="12sp"
+                            android:visibility="gone" />
+                    </LinearLayout>
+
+                </LinearLayout>
+
+                <View
+                    android:layout_width="1dp"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
+
+                <!-- Android Auto only: the phone reports where the song is -->
+                <LinearLayout
+                    android:id="@+id/bento_music_progress_row"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+                    <ProgressBar
+                        android:id="@+id/bento_music_progress"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="4dp"
+                        android:max="1000"
+                        android:progressDrawable="?attr/uiProgress" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="7dp"
+                        android:orientation="horizontal">
+                        <TextView
+                            android:id="@+id/bento_music_elapsed"
+                            style="@style/SwText"
+                            android:fontFamily="@font/inter_medium"
+                            android:textColor="@color/au_text_3"
+                            android:textSize="13sp" />
+                        <View
+                            android:layout_width="0dp"
+                            android:layout_height="1dp"
+                            android:layout_weight="1" />
+                        <TextView
+                            android:id="@+id/bento_music_remaining"
+                            style="@style/SwText"
+                            android:fontFamily="@font/inter_medium"
+                            android:textColor="@color/au_text_3"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/bento_music_controls"
+                    android:layout_width="match_parent"
+                    android:layout_height="66dp"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal"
+                    android:gravity="center">
+                    <FrameLayout
+                        android:id="@+id/bento_music_prev"
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:background="@drawable/au_card_press"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:contentDescription="@string/tv_previous">
+                        <ImageView
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_gravity="center"
+                            android:importantForAccessibility="no"
+                            android:duplicateParentState="true"
+                            app:srcCompat="@drawable/sw_ic_prev" />
+                    </FrameLayout>
+                    <FrameLayout
+                        android:id="@+id/bento_music_play"
+                        android:layout_width="66dp"
+                        android:layout_height="66dp"
+                        android:layout_marginLeft="36dp"
+                        android:layout_marginRight="36dp"
+                        android:background="@drawable/au_play_bg"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:contentDescription="@string/tv_play_pause">
+                        <ImageView
+                            android:id="@+id/bento_music_play_icon"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_gravity="center"
+                            android:importantForAccessibility="no"
+                            app:srcCompat="@drawable/sw_ic_pause"
+                            app:tint="@color/au_play_icon" />
+                    </FrameLayout>
+                    <FrameLayout
+                        android:id="@+id/bento_music_next"
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:background="@drawable/au_card_press"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:contentDescription="@string/tv_next">
+                        <ImageView
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_gravity="center"
+                            android:importantForAccessibility="no"
+                            android:duplicateParentState="true"
+                            app:srcCompat="@drawable/sw_ic_next" />
+                    </FrameLayout>
+                </LinearLayout>
+
+            </LinearLayout>
+
+        </FrameLayout>
+
+        <!-- Apple CarPlay over Android Auto -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="300"
+            android:layout_marginLeft="12dp"
+            android:orientation="vertical">
+            <include
+                layout="@layout/view_aurora_carplay_card"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="262" />
+            <include
+                layout="@layout/view_aurora_aa_card"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="126"
+                android:layout_marginTop="12dp" />
+        </LinearLayout>
+
+        <!-- Radio over Apps and Sound: the driver's side -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="364"
+            android:layout_marginLeft="12dp"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/bento_tile_radio"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:background="?attr/uiCardAltBg"
+                android:foreground="?attr/uiCardPress"
+                android:paddingLeft="22dp"
+                android:paddingRight="20dp"
+                android:paddingTop="18dp"
+                android:paddingBottom="14dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:contentDescription="@string/tv_radio">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="26dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+                    <TextView
+                        style="@style/SwText"
+                        android:fontFamily="@font/inter_semibold"
+                        android:text="@string/au_radio"
+                        android:textColor="@color/au_text_3"
+                        android:textSize="13sp" />
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+                    <TextView
+                        android:id="@+id/bento_radio_am"
+                        style="@style/SwText.Chip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="24dp"
+                        android:background="@drawable/au_chip_bg"
+                        android:paddingLeft="9dp"
+                        android:paddingRight="9dp"
+                        android:text="@string/sw_am_label"
+                        android:textColor="@color/au_text"
+                        android:textSize="12sp" />
+                    <TextView
+                        android:id="@+id/bento_radio_fm"
+                        style="@style/SwText.Chip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="24dp"
+                        android:layout_marginLeft="6dp"
+                        android:background="@drawable/au_chip_bg"
+                        android:paddingLeft="9dp"
+                        android:paddingRight="9dp"
+                        android:text="@string/sw_fm_label"
+                        android:textColor="@color/au_text"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+                    <TextView
+                        android:id="@+id/bento_radio_freq"
+                        style="@style/SwText"
+                        android:fontFamily="@font/inter_light"
+                        android:letterSpacing="-0.03"
+                        android:textColor="@color/au_text"
+                        android:textSize="56sp" />
+                    <TextView
+                        android:id="@+id/bento_radio_unit"
+                        style="@style/SwText"
+                        android:layout_marginLeft="6dp"
+                        android:layout_marginTop="14dp"
+                        android:fontFamily="@font/inter_medium"
+                        android:textColor="@color/au_text_2"
+                        android:textSize="16sp" />
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+                    <FrameLayout
+                        android:id="@+id/bento_radio_play"
+                        android:layout_width="50dp"
+                        android:layout_height="50dp"
+                        android:background="?attr/uiMenuBtnBg"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:contentDescription="@string/tv_radio_power">
+                        <ImageView
+                            android:id="@+id/bento_radio_play_icon"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_gravity="center"
+                            android:importantForAccessibility="no"
+                            app:srcCompat="@drawable/sw_ic_play"
+                            app:tint="@color/au_text" />
+                    </FrameLayout>
+                </LinearLayout>
+
+                <com.andrerinas.openheadunit.main.synthwave.TunerScaleView
+                    android:id="@+id/bento_radio_scale"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginTop="6dp"
+                    android:importantForAccessibility="no" />
+
+                <ImageView
+                    android:id="@+id/bento_radio_level"
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:visibility="gone"
+                    android:importantForAccessibility="no" />
+
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal"
+                android:baselineAligned="false">
+
+                <!-- Apps: the car's own apps; a long press lists every installed app -->
+                <LinearLayout
+                    android:id="@+id/bento_tile_more"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:background="?attr/uiCardBg"
+                    android:foreground="?attr/uiCardPress"
+                    android:padding="20dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:contentDescription="@string/sw_more_apps_hint">
+                    <FrameLayout
+                        android:layout_width="52dp"
+                        android:layout_height="52dp"
+                        android:background="@drawable/au_tile_icon_bg">
+                        <ImageView
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_gravity="center"
+                            android:importantForAccessibility="no"
+                            app:srcCompat="@drawable/au_ic_grid" />
+                    </FrameLayout>
+                    <View
+                        android:layout_width="1dp"
+                        android:layout_height="0dp"
+                        android:layout_weight="1" />
+                    <TextView
+                        style="@style/SwText"
+                        android:fontFamily="@font/inter_semibold"
+                        android:text="@string/au_apps"
+                        android:textColor="@color/au_text"
+                        android:textSize="18sp" />
+                    <TextView
+                        style="@style/SwText"
+                        android:layout_marginTop="3dp"
+                        android:fontFamily="@font/inter_medium"
+                        android:text="@string/au_apps_detail"
+                        android:textColor="@color/au_text_3"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <!-- Sound: the car's sound processor (SoundActivity) -->
+                <LinearLayout
+                    android:id="@+id/bento_tile_sound"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:layout_marginLeft="12dp"
+                    android:orientation="vertical"
+                    android:background="?attr/uiCardBg"
+                    android:foreground="?attr/uiCardPress"
+                    android:padding="20dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:contentDescription="@string/sound_title">
+                    <FrameLayout
+                        android:layout_width="52dp"
+                        android:layout_height="52dp"
+                        android:background="@drawable/au_tile_icon_bg">
+                        <ImageView
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_gravity="center"
+                            android:importantForAccessibility="no"
+                            app:srcCompat="@drawable/sw_ic_eq" />
+                    </FrameLayout>
+                    <View
+                        android:layout_width="1dp"
+                        android:layout_height="0dp"
+                        android:layout_weight="1" />
+                    <TextView
+                        style="@style/SwText"
+                        android:fontFamily="@font/inter_semibold"
+                        android:text="@string/sound_title"
+                        android:textColor="@color/au_text"
+                        android:textSize="18sp" />
+                    <TextView
+                        style="@style/SwText"
+                        android:layout_marginTop="3dp"
+                        android:fontFamily="@font/inter_medium"
+                        android:text="@string/au_sound_detail"
+                        android:textColor="@color/au_text_3"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+    <!-- HomeFragment holds these as lateinit fields and its painters look them up. This home does
+         not show them; the cards and the menu do their jobs. -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone">
+        <LinearLayout android:id="@+id/usb_button" android:layout_width="0dp" android:layout_height="0dp" />
+        <LinearLayout android:id="@+id/wifi_button" android:layout_width="0dp" android:layout_height="0dp" />
+        <LinearLayout android:id="@+id/self_mode_button" android:layout_width="0dp" android:layout_height="0dp" />
+        <LinearLayout android:id="@+id/settings_button" android:layout_width="0dp" android:layout_height="0dp" />
+        <LinearLayout android:id="@+id/exit_button" android:layout_width="0dp" android:layout_height="0dp" />
+        <LinearLayout android:id="@+id/apps_button" android:layout_width="0dp" android:layout_height="0dp" />
+    </LinearLayout>
+
+    <!-- The menu: a tap outside closes it -->
+    <FrameLayout
+        android:id="@+id/bento_menu_scrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="true"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/bento_menu"
+            android:layout_width="300dp"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="22dp"
+            android:layout_marginTop="66dp"
+            android:orientation="vertical"
+            android:background="?attr/uiMenuBg"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:elevation="16dp">
+
+            <LinearLayout
+                android:id="@+id/bento_menu_android_settings"
+                style="@style/TvMenuItem">
+                <ImageView
+                    style="@style/TvMenuIcon"
+                    app:srcCompat="@drawable/sw_ic_settings"
+                    app:tint="?attr/uiAccent" />
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+                    <TextView style="@style/TvMenuTitle" android:text="@string/tv_menu_android_settings" />
+                    <TextView style="@style/TvMenuSubtitle" android:text="@string/tv_menu_android_settings_detail" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginLeft="18dp"
+                android:layout_marginRight="18dp"
+                android:background="?attr/uiDivider" />
+
+            <LinearLayout
+                android:id="@+id/bento_menu_headunit_settings"
+                style="@style/TvMenuItem">
+                <ImageView
+                    style="@style/TvMenuIcon"
+                    app:srcCompat="@drawable/sw_ic_eq"
+                    app:tint="?attr/uiHighlight" />
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+                    <TextView style="@style/TvMenuTitle" android:text="@string/tv_menu_headunit_settings" />
+                    <TextView style="@style/TvMenuSubtitle" android:text="@string/tv_menu_headunit_settings_detail" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginLeft="18dp"
+                android:layout_marginRight="18dp"
+                android:background="?attr/uiDivider" />
+
+            <LinearLayout
+                android:id="@+id/bento_menu_bluetooth"
+                style="@style/TvMenuItem">
+                <ImageView
+                    style="@style/TvMenuIcon"
+                    app:srcCompat="@drawable/sw_ic_bluetooth"
+                    app:tint="?attr/uiAccent" />
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+                    <TextView style="@style/TvMenuTitle" android:text="@string/tv_menu_bluetooth" />
+                    <TextView style="@style/TvMenuSubtitle" android:text="@string/tv_menu_bluetooth_detail" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Apple CarPlay settings are on their own tab of Head Unit Settings, not here -->
+
+        </LinearLayout>
+
+    </FrameLayout>
+
+    <!-- A call on the car's Bluetooth: shown over the home, answered or ended here -->
+    <FrameLayout
+        android:id="@+id/bento_call_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="true"
+        android:visibility="gone">
+
+        <com.andrerinas.openheadunit.main.synthwave.SynthwaveBackdropView
+            android:id="@+id/bento_call_backdrop"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="?attr/uiScrim" />
+
+        <LinearLayout
+            android:id="@+id/bento_call_card"
+            style="@style/SwCard"
+            android:layout_width="760dp"
+            android:layout_height="300dp"
+            android:layout_gravity="center"
+            android:layout_marginTop="31dp"
+            android:paddingLeft="22dp"
+            android:paddingRight="22dp"
+            android:paddingTop="16dp"
+            android:paddingBottom="18dp">
+
+            <LinearLayout style="@style/SwCardHeader">
+
+                <TextView
+                    android:id="@+id/bento_call_state"
+                    style="@style/SwText.Header" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <LinearLayout style="@style/SwChip">
+                    <ImageView
+                        android:layout_width="12dp"
+                        android:layout_height="12dp"
+                        android:layout_marginRight="3dp"
+                        android:importantForAccessibility="no"
+                        app:srcCompat="@drawable/sw_ic_bluetooth"
+                        app:tint="?attr/uiTextSoft" />
+                    <TextView
+                        style="@style/SwText.Chip"
+                        android:text="@string/tv_source_bt" />
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/bento_call_scope"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingLeft="20dp"
+                android:paddingRight="28dp">
+
+                <FrameLayout
+                    android:layout_width="136dp"
+                    android:layout_height="136dp">
+
+                    <View
+                        android:id="@+id/bento_call_ring"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="?attr/uiAvatarRing" />
+
+                    <TextView
+                        android:id="@+id/bento_call_avatar"
+                        style="@style/SwText.Big"
+                        android:layout_width="120dp"
+                        android:layout_height="120dp"
+                        android:layout_gravity="center"
+                        android:gravity="center"
+                        android:background="?attr/uiAvatarBg"
+                        android:includeFontPadding="false"
+                        android:textColor="@color/tv_white"
+                        android:textSize="52sp"
+                        android:shadowDx="2"
+                        android:shadowDy="2"
+                        android:importantForAccessibility="no" />
+
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginLeft="22dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/bento_call_name"
+                        style="@style/SwText.Big"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:maxLines="1"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:textColor="@color/tv_white"
+                        android:textSize="52sp"
+                        android:shadowDx="2"
+                        android:shadowDy="2" />
+
+                    <TextView
+                        android:id="@+id/bento_call_number"
+                        style="@style/SwText"
+                        android:layout_width="match_parent"
+                        android:layout_marginTop="6dp"
+                        android:fontFamily="?attr/uiFontDigitsBold"
+                        android:textColor="?attr/uiTextIce"
+                        android:textSize="20sp" />
+
+                    <TextView
+                        android:id="@+id/bento_call_chip"
+                        style="@style/SwText.Chip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="20dp"
+                        android:layout_marginTop="6dp"
+                        android:background="?attr/uiChipAccentBg"
+                        android:includeFontPadding="false"
+                        android:paddingLeft="6dp"
+                        android:paddingRight="6dp"
+                        android:textColor="?attr/uiAccent" />
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="60dp"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/bento_call_hangup"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:orientation="horizontal"
+                    android:gravity="center"
+                    android:background="?attr/uiDeclineBg"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:contentDescription="@string/bento_hang_up">
+                    <ImageView
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
+                        android:importantForAccessibility="no"
+                        app:srcCompat="@drawable/sw_ic_phone_down" />
+                    <TextView
+                        android:id="@+id/bento_call_hangup_label"
+                        style="@style/SwText.Big"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="12dp"
+                        android:includeFontPadding="false"
+                        android:textColor="@color/tv_white"
+                        android:textSize="24sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/bento_call_answer"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:layout_marginLeft="12dp"
+                    android:orientation="horizontal"
+                    android:gravity="center"
+                    android:background="?attr/uiAnswerBg"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:contentDescription="@string/bento_answer">
+                    <ImageView
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
+                        android:importantForAccessibility="no"
+                        app:srcCompat="@drawable/sw_ic_phone" />
+                    <TextView
+                        style="@style/SwText.Big"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="12dp"
+                        android:includeFontPadding="false"
+                        android:text="@string/sw_answer"
+                        android:textColor="@color/tv_white"
+                        android:textSize="24sp" />
+                </LinearLayout>
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+    </FrameLayout>
+
+</FrameLayout>

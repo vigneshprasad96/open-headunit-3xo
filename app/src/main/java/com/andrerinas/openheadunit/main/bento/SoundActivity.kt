@@ -92,13 +92,20 @@ class SoundActivity : BaseActivity() {
         Synthwave.scope(findViewById(R.id.sound_bands))
         Synthwave.scope(findViewById(R.id.sound_zone))
         findViewById<View>(R.id.sound_reset).setOnClickListener { sound.reset() }
+        findViewById<View>(R.id.sound_hifi).setOnClickListener {
+            sound.hiFi()
+            com.andrerinas.openheadunit.utils.ToastUtils.showToast(this, getString(R.string.sound_hifi_done),
+                android.widget.Toast.LENGTH_LONG, force = true)
+        }
         findViewById<View>(R.id.sound_centre).setOnClickListener { sound.setZone(TopwaySound.CENTRE, TopwaySound.CENTRE) }
+        findViewById<View>(R.id.sound_speakers).setOnClickListener { showSpeakersHelp() }
         findViewById<View>(R.id.sound_open_topway).setOnClickListener { openTopwayEq() }
 
         buildPresets()
         buildBands()
         buildZone()
-        listOf(R.id.bento_back, R.id.sound_reset, R.id.sound_centre).forEach { BentoUi.addPressFeedback(findViewById(it)) }
+        listOf(R.id.bento_back, R.id.sound_reset, R.id.sound_hifi, R.id.sound_centre, R.id.sound_speakers)
+            .forEach { BentoUi.addPressFeedback(findViewById(it)) }
         sound.attach(listener)
         showNotice(getString(R.string.sound_reading), offerTopway = false)
         main.postDelayed(noAnswer, ANSWER_WAIT_MS)
@@ -252,6 +259,32 @@ class SoundActivity : BaseActivity() {
         }
         runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             .onFailure { AppLog.w("Sound: could not open TopWay's EQ: ${it.message}") }
+    }
+
+    /**
+     * Why Android Auto and CarPlay music can come from the front speakers only, and where to fix it
+     * ([com.andrerinas.openheadunit.connection.carkey.topway.TopwayNavigationMix]). The settings probe
+     * reads three settings tables and runs getprop, so it runs off the main thread.
+     */
+    private fun showSpeakersHelp() {
+        val mix = com.andrerinas.openheadunit.connection.carkey.topway.TopwayNavigationMix
+        val rate = com.andrerinas.openheadunit.utils.AudioOutputInfo.nativeSampleRate(this)
+        Thread({
+            val named = runCatching { mix.namesThisApp(this) }.getOrNull()
+            AppLog.i("Sound: navigation-mix check: ${named ?: "no setting names this app"}; ${rate ?: "?"} Hz output")
+            main.post {
+                if (isFinishing || isDestroyed) return@post
+                val found = if (named != null) getString(R.string.sound_speakers_found, named.toString())
+                    else getString(R.string.sound_speakers_unknown)
+                val rateLine = rate?.let { "\n\n" + getString(R.string.sound_rate_line, "%.1f kHz".format(it / 1000f)) } ?: ""
+                com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.DarkAlertDialog)
+                    .setTitle(R.string.sound_speakers_title)
+                    .setMessage(getString(R.string.sound_speakers_text, found) + rateLine)
+                    .setPositiveButton(R.string.sound_speakers_open) { _, _ -> mix.openSettings(this) }
+                    .setNegativeButton(R.string.cpw_check_close, null)
+                    .show()
+            }
+        }, "sound-speakers-check").start()
     }
 
     // --- Pieces --------------------------------------------------------------------------------

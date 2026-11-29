@@ -36,6 +36,7 @@ class SynthwaveBackdropView @JvmOverloads constructor(
 
     private val density = resources.displayMetrics.density
     private val glass = UiTheme.isGlass(context)
+    private val aurora = UiTheme.isAurora(context)
     /** The cards' corner, so the frost fits under them. */
     private val cornerRadius = run {
         val value = TypedValue()
@@ -113,7 +114,7 @@ class SynthwaveBackdropView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         if (width == 0 || height == 0) return
-        val scene = SynthwaveScene.get(resources, width, height, glass)
+        val scene = SynthwaveScene.get(resources, width, height, glass, aurora)
         dst.set(0, 0, width, height)
         src.set(0, 0, scene.blurred.width, scene.blurred.height)
         if (fullBlur) {

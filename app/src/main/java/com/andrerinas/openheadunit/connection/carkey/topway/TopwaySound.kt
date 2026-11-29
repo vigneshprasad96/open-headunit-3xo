@@ -167,6 +167,16 @@ class TopwaySound private constructor(context: Context) {
         update(state.copy(balance = x, fader = y))
     }
 
+    /**
+     * The processor out of the music's way: the presets' Normal, flat bands, no loudness. Balance,
+     * fader and subwoofer stay as the driver set them, unlike [reset].
+     */
+    fun hiFi() {
+        setPreset(1)
+        for (band in 0..2) setBand(band, FLAT)
+        setLoudness(0)
+    }
+
     /** Flat bands, no extra bass or loudness, sound in the middle of the car. */
     fun reset() {
         setPreset(1)

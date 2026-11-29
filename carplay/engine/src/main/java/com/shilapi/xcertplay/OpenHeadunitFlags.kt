@@ -30,4 +30,35 @@ object OpenHeadunitFlags {
      * the iPhone's audio set to CarPlay the caller was not heard.
      */
     @Volatile var callsOnMediaPath: Boolean = true
+
+    /**
+     * The sample rate offered to the iPhone for music and other sound (DiPlay always offered 48 kHz).
+     * The host sets 44100 when the unit's own output runs at 44.1 kHz and the driver chose to match
+     * it, so Android does not resample CarPlay's music before the DAC. Read when a session starts.
+     */
+    @Volatile var entertainmentSampleRate: Int = 48000
+
+    /**
+     * Wireless CarPlay's Bluetooth start through the head unit's own Bluetooth module instead of
+     * Android's Bluetooth, for units where apps cannot reach the module (TopWay and other gocsdk
+     * units) and Android's own Bluetooth cannot reach the iPhone. Set by the host when the driver
+     * chose that route; null keeps DiPlay's Android Bluetooth path. Experimental.
+     */
+    @Volatile var moduleRoute: ModuleRoute? = null
+
+    interface ModuleRoute {
+        /** The module's own Bluetooth address, which the iPhone knows the car by; null when unknown. Blocking, briefly. */
+        fun localAddress(log: (String) -> Unit): String?
+
+        /**
+         * Opens an iAP2 byte link to the iPhone through the module, blocking until the iPhone is
+         * linked for CarPlay or [timeoutMillis] passes (then IOException), or [isCancelled] turns true.
+         */
+        fun connect(timeoutMillis: Long, isCancelled: () -> Boolean, log: (String) -> Unit): ModuleLink
+    }
+
+    interface ModuleLink : java.io.Closeable {
+        val input: java.io.InputStream
+        val output: java.io.OutputStream
+    }
 }

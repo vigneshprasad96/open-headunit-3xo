@@ -59,7 +59,8 @@ object CarPlayScreenDecor {
         val context = panel.context
         val density = context.resources.displayMetrics.density
         val glass = UiTheme.isGlass(context)
-        panel.background = SynthwaveSceneDrawable(context.resources, blurred = true, veil = if (glass) 0x40000000 else 0x590A0414, glass = glass)
+        panel.background = SynthwaveSceneDrawable(context.resources, blurred = true, veil = if (glass) 0x40000000 else 0x590A0414,
+            glass = glass, aurora = UiTheme.isAurora(context))
         icon.setImageResource(R.drawable.sw_ic_carplay)
         icon.setColorFilter(UiTheme.color(context, R.attr.uiAccent))
         val header = UiTheme.font(context, R.attr.uiFontDisplay)

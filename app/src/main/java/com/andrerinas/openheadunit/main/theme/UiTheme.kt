@@ -12,13 +12,15 @@ import com.andrerinas.openheadunit.R
 
 /**
  * The look of the head-unit screens (home, Radio, More Apps, Sound, the call card, the CarPlay
- * waiting screen). Both looks share every layout, tile size and icon; a theme only fills in the
- * `ui*` attributes of attrs_ui_theme.xml (colours, glass, type) and picks the background scene.
+ * waiting screen). A theme fills in the `ui*` attributes of attrs_ui_theme.xml (colours, glass,
+ * type) and picks the background scene; the screens share their layouts, except that Aurora (the
+ * default) arranges the home in fragment_home_aurora, with the same cards and ids.
  *
  * Every BaseActivity applies the chosen one before it inflates anything, and recreates itself when
  * the choice changed while it was in the background.
  */
 enum class UiTheme(val key: String, val overlay: Int, val label: Int, val summary: Int) {
+    AURORA("aurora", R.style.UiTheme_Aurora, R.string.theme_aurora, R.string.theme_aurora_summary),
     SYNTHWAVE("synthwave", R.style.UiTheme_Synthwave, R.string.theme_synthwave, R.string.theme_synthwave_summary),
     GLASS("glass", R.style.UiTheme_Glass, R.string.theme_glass, R.string.theme_glass_summary);
 
@@ -31,7 +33,8 @@ enum class UiTheme(val key: String, val overlay: Int, val label: Int, val summar
 
         fun current(context: Context): UiTheme = cached ?: run {
             val key = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
-            (values().firstOrNull { it.key == key } ?: SYNTHWAVE).also { cached = it }
+            // Aurora for anyone who never picked a look; a saved choice is kept.
+            (values().firstOrNull { it.key == key } ?: AURORA).also { cached = it }
         }
 
         /** Main thread. Saves [theme]; open screens pick it up when they next come to the front. */
@@ -86,6 +89,10 @@ enum class UiTheme(val key: String, val overlay: Int, val label: Int, val summar
             return value.data != 0
         }
 
-        fun isGlass(context: Context): Boolean = current(context) == GLASS
+        /** A clean look (Glass, or Aurora built on it): no neon grids or condensed capitals in shared widgets. */
+        fun isGlass(context: Context): Boolean = current(context) == GLASS || current(context) == AURORA
+
+        /** Aurora has its own home layout (fragment_home_aurora) and background scene. */
+        fun isAurora(context: Context): Boolean = current(context) == AURORA
     }
 }

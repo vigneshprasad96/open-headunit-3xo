@@ -222,14 +222,27 @@ class HomeFragment : Fragment() {
         bento?.onDestroyView()
         bento = null
         val bentoHome = App.provide(container.context).settings.homeLayoutBento
-        LayoutInflater.from(container.context).inflate(
-            when {
-                !bentoHome -> R.layout.fragment_home
-                // Aurora has its own arrangement of the same cards (fragment_home_aurora).
-                com.andrerinas.openheadunit.main.theme.UiTheme.isAurora(container.context) -> R.layout.fragment_home_aurora
-                else -> R.layout.fragment_home_bento
-            }, container, true
-        )
+        // Aurora has its own arrangement of the same cards (fragment_home_aurora). It could not be
+        // tried on the unit before release, so a home that fails to build falls back to the bento
+        // layout for the rest of this run instead of leaving the car without a home screen.
+        val aurora = bentoHome && !auroraFailed &&
+            com.andrerinas.openheadunit.main.theme.UiTheme.isAurora(container.context)
+        try {
+            LayoutInflater.from(container.context).inflate(
+                when {
+                    !bentoHome -> R.layout.fragment_home
+                    aurora -> R.layout.fragment_home_aurora
+                    else -> R.layout.fragment_home_bento
+                }, container, true
+            )
+        } catch (e: RuntimeException) {
+            if (!aurora) throw e
+            AppLog.e("HomeFragment: the Aurora home could not be built, using the bento layout: ${e.message}")
+            auroraFailed = true
+            container.removeAllViews()
+            inflateHomeContent(container)
+            return
+        }
         selfModeTile = container.findViewById(R.id.self_mode_button)
         usbTile = container.findViewById(R.id.usb_button)
         settingsTile = container.findViewById(R.id.settings_button)
@@ -270,11 +283,23 @@ class HomeFragment : Fragment() {
                 isClickable = true
                 setOnClickListener { onPrimaryActionClicked() }
             }
-            bento = com.andrerinas.openheadunit.main.bento.BentoHomeController(
-                container, openAppDrawer = { openAppDrawer() }, openProjection = { openProjection() }
-            ).also { it.onViewCreated() }
+            bento = try {
+                com.andrerinas.openheadunit.main.bento.BentoHomeController(
+                    container, openAppDrawer = { openAppDrawer() }, openProjection = { openProjection() }
+                ).also { it.onViewCreated() }
+            } catch (e: RuntimeException) {
+                if (!aurora) throw e
+                AppLog.e("HomeFragment: the Aurora home could not be bound, using the bento layout: ${e.message}")
+                auroraFailed = true
+                container.removeAllViews()
+                inflateHomeContent(container)
+                return
+            }
         }
     }
+
+    /** The Aurora home failed to build or bind in this run; the bento layout is used instead. */
+    private var auroraFailed = false
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)

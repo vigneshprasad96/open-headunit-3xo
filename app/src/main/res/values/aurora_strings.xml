@@ -4,7 +4,7 @@
     <string name="au_now_playing">Now playing</string>
     <string name="au_radio">Radio</string>
     <string name="au_apps">Apps</string>
-    <string name="au_apps_detail">Car apps · hold for all</string>
+    <string name="au_apps_detail">Hold for all apps</string>
     <string name="au_sound_detail">EQ and balance</string>
     <string name="au_aa_hint">Plug in a phone</string>
 

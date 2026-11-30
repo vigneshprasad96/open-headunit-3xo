@@ -15,8 +15,10 @@ import com.andrerinas.openheadunit.R
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /**
- * Runs [WirelessCheck] off the main thread and shows its answer: the verdict first, then one line per
- * check, marked ✓ (fine), ! (to do), ✕ (cannot work) or i (for information).
+ * Runs [WirelessCheck] off the main thread and shows its answer: the verdict first (which Bluetooth
+ * wireless CarPlay can start over, or that only USB works), then one line per check, marked
+ * ✓ (fine), ! (to do), ✕ (cannot work) or i (for information). While it runs, the waiting dialog
+ * says which step it is on: the whole check can take up to a minute.
  */
 object WirelessCheckDialog {
 
@@ -27,14 +29,20 @@ object WirelessCheckDialog {
     private const val TEXT = 0xFFE6E8EE.toInt()
 
     fun show(activity: Activity, onClosed: () -> Unit = {}) {
+        val intro = activity.getString(R.string.cpw_check_running)
         val waiting = MaterialAlertDialogBuilder(activity, R.style.DarkAlertDialog)
             .setTitle(R.string.cpw_check)
-            .setMessage(R.string.cpw_check_running)
+            .setMessage(intro)
             .setCancelable(false)
             .show()
+        val main = Handler(Looper.getMainLooper())
         Thread({
-            val result = runCatching { WirelessCheck.run(activity) }
-            Handler(Looper.getMainLooper()).post {
+            val result = runCatching {
+                WirelessCheck.run(activity, onProgress = { step ->
+                    main.post { runCatching { if (waiting.isShowing) waiting.setMessage("$intro\n\n$step") } }
+                })
+            }
+            main.post {
                 runCatching { waiting.dismiss() }
                 if (activity.isFinishing || activity.isDestroyed) return@post
                 val body = result.fold(::format) { error ->

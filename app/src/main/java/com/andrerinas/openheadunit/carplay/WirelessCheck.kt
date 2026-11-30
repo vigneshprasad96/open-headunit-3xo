@@ -1,6 +1,7 @@
 package com.andrerinas.openheadunit.carplay
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
@@ -16,6 +17,7 @@ import com.andrerinas.openheadunit.utils.AppLog
 import com.shilapi.xcertplay.CarPlaySettings
 import com.shilapi.xcertplay.OpenHeadunitBridge
 import com.shilapi.xcertplay.transport.BluetoothLinkCheck
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -24,17 +26,22 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * "Check this head unit" in the CarPlay settings: whether wireless CarPlay can work on this unit,
- * and what is still missing. It answers in the car what cannot be known from the outside:
+ * over which Bluetooth, and what is still missing. It answers in the car what cannot be known from
+ * the outside:
  *
  *  - whether Android itself has Bluetooth here, or only the TopWay module (which apps cannot use);
  *  - whether that Bluetooth lets apps open connections at all (some Allwinner units hand apps no
  *    socket manager, DiPlay #709) and whether its links are real (some "connect" in a few ms and
  *    never carry a byte): a connect to a service no iPhone offers must fail, and take time doing it;
- *  - whether the chosen iPhone answers on its CarPlay (iAP2) Bluetooth channel, which is what DiPlay
- *    opens first. The link is closed again at once; nothing is sent over it;
+ *  - whether the chosen iPhone answers over Android's Bluetooth the way DiPlay starts: it connects
+ *    to the iPhone's CarPlay (iAP2) channel, sends the iAP2 marker, and only the iPhone's marker
+ *    answer counts. A link that connects and carries nothing (measured on units with an external
+ *    module, `ExternalBtPolicy`) fails here, as it would fail CarPlay;
+ *  - whether the car's own Bluetooth module can carry CarPlay instead ([ModuleCarPlayRoute.probe]):
+ *    no such service, busy, no phone, no CarPlay answer, or the iPhone answering;
  *  - Wi-Fi: on, 5 GHz or only 2.4, Wi-Fi Direct, and what the car hotspot mode still needs.
  *
- * Blocking, up to about half a minute when it talks to the iPhone: call it off the main thread.
+ * Blocking, up to about a minute when it talks to the iPhone: call it off the main thread.
  */
 object WirelessCheck {
 
@@ -46,30 +53,94 @@ object WirelessCheck {
      */
     enum class Group { ESSENTIAL, ANDROID_BT, MODULE, OTHER }
 
+    /** What the check proved about one Bluetooth route to the iPhone. */
+    enum class Answer {
+        /** The iPhone answered with CarPlay data over it. */
+        WORKS,
+
+        /** It cannot reach the iPhone on this unit. */
+        NO,
+
+        /** Not proven either way (not tested, or something to do first). */
+        UNKNOWN,
+    }
+
     data class Row(val level: Level, val title: String, val detail: String, val group: Group = Group.OTHER)
 
-    class Result(val rows: List<Row>, val verdict: Level, val summary: String, val at: Long) {
+    class Result(
+        val rows: List<Row>,
+        val verdict: Level,
+        val summary: String,
+        val at: Long,
+        /** Over Android's Bluetooth. */
+        val android: Answer = Answer.UNKNOWN,
+        /** Over the car's Bluetooth module. */
+        val module: Answer = Answer.UNKNOWN,
+    ) {
         fun asText(): String = buildString {
-            appendLine("Wireless check ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(at))}: $verdict, $summary")
+            appendLine("Wireless check ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(at))}: $verdict, $summary " +
+                "[Android Bluetooth $android, car's Bluetooth $module]")
             rows.forEach { appendLine("  [${it.level}] ${it.title}: ${it.detail}") }
         }.trimEnd()
     }
 
+    /**
+     * True while a full check talks to the iPhone and the car's module. Its connections make the
+     * iPhone's Bluetooth connect, which would otherwise look like a reason to start CarPlay by itself.
+     */
+    @Volatile var running: Boolean = false
+        private set
+
     /** The iPhone's iAP2 service over Bluetooth, the one DiPlay connects to first. */
     private const val IAP2_IPHONE_UUID = "00000000-deca-fade-deca-deafdecacafe"
-    private const val CONNECT_TIMEOUT_MS = 12_000L
-    /** How long each module enable_type is watched for the iPhone. */
-    private const val MODULE_PROBE_MS = 12_000L
+    /** One Bluetooth connect gives up after this long. */
+    private const val CONNECT_TIMEOUT_MS = 10_000L
+    /** How long the iPhone has to answer the iAP2 marker over Android's Bluetooth. */
+    private const val ECHO_WAIT_MS = 6_000L
+    /** The whole check stays within about a minute. */
+    private const val TOTAL_BUDGET_MS = 58_000L
     private const val PREFS = "carplay_wireless_check"
     private const val KEY_LAST = "last_result"
+    private const val KEY_LAST_JOURNAL = "last_module_journal"
 
-    fun run(context: Context, talkToIphone: Boolean = true): Result {
+    /**
+     * Runs the check. With [talkToIphone] false (the CarPlay report's quick check) nothing is sent to
+     * the iPhone or the car's module. [onProgress] gets a short line for each slow step.
+     */
+    fun run(
+        context: Context,
+        talkToIphone: Boolean = true,
+        onProgress: (String) -> Unit = {},
+        facts: ModuleFacts.Facts? = null,
+    ): Result {
+        if (!talkToIphone) return runChecks(context, false, onProgress, facts)
+        running = true
+        try {
+            return runChecks(context, true, onProgress, facts)
+        } finally {
+            running = false
+        }
+    }
+
+    private fun runChecks(
+        context: Context,
+        talkToIphone: Boolean,
+        onProgress: (String) -> Unit,
+        knownFacts: ModuleFacts.Facts?,
+    ): Result {
         val c = context.applicationContext
+        val deadline = SystemClock.elapsedRealtime() + TOTAL_BUDGET_MS
         val rows = mutableListOf<Row>()
         var group = Group.ESSENTIAL
         fun add(level: Level, title: Int, detail: String) {
             rows += Row(level, c.getString(title), detail, group)
         }
+        fun progress(text: Int, vararg args: Any) {
+            runCatching { onProgress(c.getString(text, *args)) }
+        }
+        val sessionOpen = OpenHeadunitBridge.screenOpen() || OpenHeadunitBridge.sessionActive()
+        var android = Answer.UNKNOWN
+        var module = Answer.UNKNOWN
 
         // --- The CarPlay identity ---------------------------------------------------------------
         if (CarPlayLauncher.hasIdentity(c)) add(Level.OK, R.string.cpw_check_identity, c.getString(R.string.cpw_check_identity_ok))
@@ -80,7 +151,10 @@ object WirelessCheck {
         val adapter = CarPlayWireless.adapter(c)
         val bluetoothOn = adapter != null && runCatching { adapter.state == BluetoothAdapter.STATE_ON }.getOrDefault(false)
         when {
-            adapter == null -> add(Level.FAIL, R.string.cpw_check_bluetooth, c.getString(R.string.cpw_check_bluetooth_none))
+            adapter == null -> {
+                android = Answer.NO
+                add(Level.FAIL, R.string.cpw_check_bluetooth, c.getString(R.string.cpw_check_bluetooth_none))
+            }
             bluetoothOn -> add(Level.OK, R.string.cpw_check_bluetooth,
                 c.getString(R.string.cpw_check_bluetooth_on, runCatching { adapter.name }.getOrNull() ?: "?"))
             else -> add(Level.WARN, R.string.cpw_check_bluetooth, c.getString(R.string.cpw_check_bluetooth_off))
@@ -95,6 +169,7 @@ object WirelessCheck {
                 add(Level.OK, R.string.cpw_check_sockets, c.getString(R.string.cpw_check_sockets_ok))
             } catch (e: Throwable) {
                 if (BluetoothLinkCheck.socketServiceMissing(e)) {
+                    android = Answer.NO
                     add(Level.FAIL, R.string.cpw_check_sockets, c.getString(R.string.cpw_check_sockets_missing))
                 } else {
                     add(Level.WARN, R.string.cpw_check_sockets, c.getString(R.string.cpw_check_sockets_error, describe(e)))
@@ -119,28 +194,51 @@ object WirelessCheck {
         }
 
         // --- Does the iPhone answer over this Bluetooth? ------------------------------------------
-        var iphoneAnswered = false
         if (talkToIphone && adapter != null && bluetoothOn && socketsWork && chosen != null) {
-            if (OpenHeadunitBridge.screenOpen() || OpenHeadunitBridge.sessionActive()) {
+            if (sessionOpen) {
                 add(Level.INFO, R.string.cpw_check_link, c.getString(R.string.cpw_check_link_skipped_session))
             } else {
+                progress(R.string.cpw_check_step_android, CarPlayWireless.name(chosen))
                 runCatching { adapter.cancelDiscovery() }
                 val control = timedConnect(chosen, UUID.randomUUID())
                 AppLog.i("CarPlay wireless check: control connect ${control.connected} in ${control.millis} ms ${control.error?.let(::describe) ?: ""}")
                 when {
-                    control.error != null && BluetoothLinkCheck.socketServiceMissing(control.error) ->
+                    control.error != null && BluetoothLinkCheck.socketServiceMissing(control.error) -> {
+                        android = Answer.NO
                         add(Level.FAIL, R.string.cpw_check_link, c.getString(R.string.cpw_check_sockets_missing))
-                    control.connected && control.millis < BluetoothLinkCheck.INSTANT_CONNECT_MILLIS ->
+                    }
+                    control.connected && control.millis < BluetoothLinkCheck.INSTANT_CONNECT_MILLIS -> {
+                        android = Answer.NO
                         add(Level.FAIL, R.string.cpw_check_link, c.getString(R.string.cpw_check_link_unreal, control.millis))
+                    }
                     else -> {
-                        val iap2 = timedConnect(chosen, UUID.fromString(IAP2_IPHONE_UUID))
-                        AppLog.i("CarPlay wireless check: iAP2 connect ${iap2.connected} in ${iap2.millis} ms ${iap2.error?.let(::describe) ?: ""}")
+                        val iap2 = iap2Exchange(chosen)
+                        AppLog.i("CarPlay wireless check: iAP2 connect ${iap2.connected} in ${iap2.connectMillis} ms, " +
+                            "marker answer ${iap2.echoMillis?.let { "in $it ms" } ?: "none"}, " +
+                            "received ${iap2.replyBytes} bytes [${iap2.reply ?: "-"}] ${iap2.error?.let(::describe) ?: ""}")
                         when {
-                            iap2.connected && iap2.millis >= BluetoothLinkCheck.INSTANT_CONNECT_MILLIS -> {
-                                iphoneAnswered = true
-                                add(Level.OK, R.string.cpw_check_link, c.getString(R.string.cpw_check_link_ok, iap2.millis))
+                            iap2.error != null && BluetoothLinkCheck.socketServiceMissing(iap2.error) -> {
+                                android = Answer.NO
+                                add(Level.FAIL, R.string.cpw_check_link, c.getString(R.string.cpw_check_sockets_missing))
                             }
-                            iap2.connected -> add(Level.FAIL, R.string.cpw_check_link, c.getString(R.string.cpw_check_link_unreal, iap2.millis))
+                            iap2.connected && iap2.echoMillis != null -> {
+                                android = Answer.WORKS
+                                add(Level.OK, R.string.cpw_check_link, c.getString(R.string.cpw_check_link_ok, iap2.echoMillis))
+                            }
+                            iap2.connected && iap2.connectMillis < BluetoothLinkCheck.INSTANT_CONNECT_MILLIS -> {
+                                android = Answer.NO
+                                add(Level.FAIL, R.string.cpw_check_link, c.getString(R.string.cpw_check_link_unreal, iap2.connectMillis))
+                            }
+                            iap2.connected && iap2.reply != null -> {
+                                android = Answer.NO
+                                add(Level.FAIL, R.string.cpw_check_link, c.getString(R.string.cpw_check_link_wrong_reply, iap2.reply))
+                            }
+                            iap2.connected -> {
+                                android = Answer.NO
+                                add(Level.FAIL, R.string.cpw_check_link, c.getString(R.string.cpw_check_link_silent,
+                                    iap2.connectMillis, ECHO_WAIT_MS / 1000,
+                                    iap2.writeError?.let { "not sent, ${describe(it)}" } ?: "sent"))
+                            }
                             iap2.timedOut -> add(Level.WARN, R.string.cpw_check_link, c.getString(R.string.cpw_check_link_timeout))
                             else -> add(Level.WARN, R.string.cpw_check_link,
                                 c.getString(R.string.cpw_check_link_refused, iap2.error?.let(::describe) ?: "?"))
@@ -152,30 +250,50 @@ object WirelessCheck {
 
         // --- The car's own Bluetooth module (the other route) ---------------------------------------
         group = Group.MODULE
-        var moduleAnswered = false
-        val moduleReachable = ModuleCarPlayRoute.daemonReachable()
-        val moduleEvidence = runCatching { com.andrerinas.openheadunit.utils.BluetoothHelper.externalBtEvidence }.getOrNull()
+        val facts = knownFacts ?: ModuleFacts.collect(c)
         when {
-            !moduleReachable -> add(Level.INFO, R.string.cpw_check_module_route,
-                c.getString(R.string.cpw_check_module_unreachable, moduleEvidence ?: c.getString(R.string.cpw_check_module_no_markers)))
-            !talkToIphone -> add(Level.INFO, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_module_reachable))
-            OpenHeadunitBridge.screenOpen() || OpenHeadunitBridge.sessionActive() ->
-                add(Level.INFO, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_link_skipped_session))
-            else -> for (type in ModuleCarPlayRoute.ENABLE_TYPES) {
-                val probe = ModuleCarPlayRoute.probe(type, MODULE_PROBE_MS)
-                AppLog.i("CarPlay wireless check: module enable_type=$type linked=${probe.linked} iap2=${probe.iap2} " +
-                    "bytes=${probe.firstBytes} frames=${probe.frames}")
-                val frames = probe.frames.take(3).joinToString("; ").ifEmpty { "-" }
-                when {
-                    probe.iap2 -> {
-                        moduleAnswered = true
-                        add(Level.OK, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_module_iap2, type, probe.firstBytes))
-                    }
-                    probe.linked -> add(Level.WARN, R.string.cpw_check_module_route,
-                        c.getString(R.string.cpw_check_module_linked, type, probe.firstBytes ?: "-", frames))
-                    else -> add(Level.WARN, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_module_no_link, type, frames))
+            // The report's quick check: nothing is dialled, only what the system shows.
+            !talkToIphone -> when (facts.daemonListening) {
+                true -> add(Level.INFO, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_module_reachable))
+                false -> {
+                    module = Answer.NO
+                    add(Level.FAIL, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_module_unreachable, facts.summary()))
                 }
-                if (moduleAnswered) break
+                null -> add(Level.INFO, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_module_not_tested, facts.summary()))
+            }
+            sessionOpen -> add(Level.INFO, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_link_skipped_session))
+            else -> {
+                progress(R.string.cpw_check_step_module)
+                // Leave a little of the minute for the rows after this one.
+                val outcome = ModuleCarPlayRoute.probe(ModuleCarPlayRoute.PROBE_MS_PER_TYPE, deadline = deadline - 2_000L)
+                AppLog.i("CarPlay wireless check: module ${outcome.technical()}")
+                val phone = outcome.phone?.label() ?: c.getString(R.string.cpw_check_module_the_phone)
+                val details = outcome.tried.joinToString("; ") { it.summary() }
+                when (outcome.kind) {
+                    ModuleProbeOutcome.Kind.NOT_LISTENING -> {
+                        module = Answer.NO
+                        add(Level.FAIL, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_module_unreachable, facts.summary()))
+                    }
+                    ModuleProbeOutcome.Kind.BUSY -> when {
+                        outcome.ownAndroidAuto ->
+                            add(Level.WARN, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_module_busy_aa))
+                        outcome.ownCarPlay ->
+                            add(Level.INFO, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_link_skipped_session))
+                        else -> add(Level.WARN, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_module_busy,
+                            listOf(details, facts.summary()).filter { it.isNotBlank() }.joinToString("; ")))
+                    }
+                    ModuleProbeOutcome.Kind.NO_PHONE ->
+                        add(Level.WARN, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_module_no_phone, details))
+                    ModuleProbeOutcome.Kind.NO_CARPLAY -> {
+                        module = Answer.NO
+                        add(Level.FAIL, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_module_no_carplay, phone, details))
+                    }
+                    ModuleProbeOutcome.Kind.CARPLAY_OK -> {
+                        module = Answer.WORKS
+                        add(Level.OK, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_module_iap2,
+                            phone, outcome.enableType ?: 0, outcome.firstBytes ?: "-"))
+                    }
+                }
             }
         }
 
@@ -234,40 +352,183 @@ object WirelessCheck {
         if (topway) add(Level.INFO, R.string.cpw_check_module, c.getString(R.string.cpw_check_module_info))
 
         // --- Verdict --------------------------------------------------------------------------------
-        // Essential rows decide alone; of the two Bluetooth routes, one answering is enough.
+        // Essential rows decide alone; of the two Bluetooth routes, one answering is enough, and only
+        // an iPhone's CarPlay answer counts as working. Neither working means USB only.
         val now = System.currentTimeMillis()
         val essentialFail = rows.firstOrNull { it.level == Level.FAIL && it.group == Group.ESSENTIAL }
-        val androidFail = rows.firstOrNull { it.level == Level.FAIL && it.group == Group.ANDROID_BT }
         val essentialWarn = rows.any { it.level == Level.WARN && it.group == Group.ESSENTIAL }
+        val chosenRoute = CarPlayWireless.route(c)
+        val androidRoute = c.getString(
+            if (chosenRoute == CarPlayWireless.Route.ANDROID_BLUETOOTH) R.string.cpw_check_route_android_chosen
+            else R.string.cpw_check_route_android)
+        val moduleRoute = c.getString(
+            if (chosenRoute == CarPlayWireless.Route.CAR_MODULE) R.string.cpw_check_route_module_chosen
+            else R.string.cpw_check_route_module)
         val route = when {
-            iphoneAnswered -> c.getString(R.string.cpw_check_route_android)
-            moduleAnswered -> c.getString(R.string.cpw_check_route_module)
+            android == Answer.WORKS -> androidRoute
+            module == Answer.WORKS -> moduleRoute
             else -> null
         }
-        val result = when {
-            essentialFail != null -> Result(rows, Level.FAIL, c.getString(R.string.cpw_check_verdict_fail, essentialFail.title), now)
-            route != null && !essentialWarn -> Result(rows, Level.OK, c.getString(R.string.cpw_check_verdict_ok_route, route), now)
-            route != null -> Result(rows, Level.WARN, c.getString(R.string.cpw_check_verdict_ok_route_but, route), now)
-            androidFail != null && !moduleReachable ->
-                Result(rows, Level.FAIL, c.getString(R.string.cpw_check_verdict_no_route, androidFail.title), now)
-            else -> Result(rows, Level.WARN, c.getString(R.string.cpw_check_verdict_unproven), now)
+        val (verdict, summary) = when {
+            essentialFail != null -> Level.FAIL to c.getString(R.string.cpw_check_verdict_fail, essentialFail.title)
+            android == Answer.WORKS && module == Answer.WORKS ->
+                (if (essentialWarn) Level.WARN else Level.OK) to c.getString(R.string.cpw_check_verdict_both)
+            route != null && !essentialWarn -> Level.OK to c.getString(R.string.cpw_check_verdict_ok_route, route)
+            route != null -> Level.WARN to c.getString(R.string.cpw_check_verdict_ok_route_but, route)
+            android == Answer.NO && module == Answer.NO -> Level.FAIL to c.getString(R.string.cpw_check_verdict_no_route)
+            else -> Level.WARN to c.getString(R.string.cpw_check_verdict_unproven)
         }
+        val result = Result(rows, verdict, summary, now, android, module)
         AppLog.i(result.asText())
         if (talkToIphone) {
-            c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_LAST, result.asText()).apply()
+            c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString(KEY_LAST, result.asText())
+                .putString(KEY_LAST_JOURNAL, ModuleCarPlayRoute.journalLines().joinToString("\n") { "  $it" })
+                .apply()
         }
         return result
     }
 
-    /** For the CarPlay report: a quick check (without the iPhone) and the last full one. */
+    /**
+     * For the CarPlay report: a quick check (nothing sent to the iPhone or the car's module), the
+     * facts about the car's Bluetooth, the module route's journal, and the last full check.
+     */
     fun reportLines(context: Context): String = buildString {
-        appendLine(run(context, talkToIphone = false).asText().replaceFirst("Wireless check", "Wireless check (quick)"))
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_LAST, null)?.let {
+        val facts = ModuleFacts.collect(context)
+        appendLine(run(context, talkToIphone = false, facts = facts).asText().replaceFirst("Wireless check", "Wireless check (quick)"))
+        appendLine("Car's Bluetooth facts:")
+        facts.lines().forEach { appendLine("  $it") }
+        appendLine("  module address from the daemon: ${ModuleCarPlayRoute.knownAddress() ?: "not read yet"}; " +
+            "last CarPlay start through it: ${ModuleCarPlayRoute.lastFailure?.let { "failed ($it)" } ?: "no failure recorded"}; " +
+            "last module check: ${ModuleCarPlayRoute.lastProbe?.kind ?: "none in this run of the app"}")
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val journal = ModuleCarPlayRoute.journalLines()
+        if (journal.isNotEmpty()) {
+            appendLine("Car's Bluetooth journal (last ${journal.size} lines):")
+            journal.forEach { appendLine("  $it") }
+        } else {
+            prefs.getString(KEY_LAST_JOURNAL, null)?.takeIf { it.isNotBlank() }?.let {
+                appendLine("Car's Bluetooth journal of the last full check:")
+                appendLine(it)
+            }
+        }
+        prefs.getString(KEY_LAST, null)?.let {
             appendLine("Last full $it".replaceFirst("Last full Wireless check", "Last full wireless check"))
         }
     }.trimEnd()
 
     private class Attempt(val connected: Boolean, val millis: Long, val error: Throwable?, val timedOut: Boolean)
+
+    /** What the iPhone's CarPlay channel did with the iAP2 marker. */
+    private class Exchange(
+        val connected: Boolean,
+        val connectMillis: Long,
+        /** Why the connect failed. */
+        val error: Throwable?,
+        val timedOut: Boolean,
+        /** Milliseconds from sending the marker to the iPhone's marker answer; null when none came. */
+        val echoMillis: Long? = null,
+        /** The first bytes received, as hex; null when nothing came. */
+        val reply: String? = null,
+        val replyBytes: Long = 0,
+        /** Why sending the marker failed, if it did. */
+        val writeError: Throwable? = null,
+    )
+
+    /**
+     * Connects to the iPhone's iAP2 channel the way DiPlay does (a secure link), sends the iAP2 marker
+     * and waits up to [ECHO_WAIT_MS] for the iPhone's marker answer, then closes the link. A link that
+     * only "connects" gets no answer, and that is what this tells apart.
+     */
+    @SuppressLint("MissingPermission")
+    private fun iap2Exchange(device: BluetoothDevice): Exchange {
+        val socket: BluetoothSocket = try {
+            device.createRfcommSocketToServiceRecord(UUID.fromString(IAP2_IPHONE_UUID))
+        } catch (e: Throwable) {
+            return Exchange(false, 0, e, false)
+        }
+        val guard = SocketGuard(socket, CONNECT_TIMEOUT_MS)
+        val start = SystemClock.elapsedRealtime()
+        try {
+            try {
+                socket.connect()
+            } catch (e: Throwable) {
+                return Exchange(false, SystemClock.elapsedRealtime() - start, e, guard.fired)
+            }
+            val connectMillis = SystemClock.elapsedRealtime() - start
+            guard.extend(ECHO_WAIT_MS)
+            if (guard.fired) return Exchange(false, connectMillis, null, true)
+            val scanner = Iap2Detect.Scanner()
+            var echoMillis: Long? = null
+            var writeError: Throwable? = null
+            val sentAt = SystemClock.elapsedRealtime()
+            try {
+                val output = socket.outputStream
+                output.write(Iap2Detect.MARKER)
+                // Some units refuse the flush ioctl although the bytes are queued (DiPlay #582).
+                try { output.flush() } catch (_: IOException) { }
+            } catch (e: Throwable) {
+                writeError = e
+            }
+            if (writeError == null) {
+                try {
+                    val input = socket.inputStream
+                    val buffer = ByteArray(64)
+                    while (echoMillis == null) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        scanner.feed(buffer, 0, read)
+                        when (scanner.start()) {
+                            Iap2Detect.Start.MARKER -> echoMillis = SystemClock.elapsedRealtime() - sentAt
+                            Iap2Detect.Start.OTHER -> break
+                            else -> Unit
+                        }
+                    }
+                } catch (_: Throwable) {
+                    // The guard closed the link when the time was up, or the link dropped.
+                }
+            }
+            return Exchange(true, connectMillis, null, false, echoMillis, scanner.firstHex(16), scanner.total, writeError)
+        } finally {
+            guard.stop()
+            runCatching { socket.close() }
+        }
+    }
+
+    /** Closes [socket] once its time is up, which is the only way to end a blocking Bluetooth connect or read. */
+    private class SocketGuard(private val socket: BluetoothSocket, firstMillis: Long) {
+        @Volatile private var deadline = SystemClock.elapsedRealtime() + firstMillis
+        @Volatile private var stopped = false
+        @Volatile var fired = false
+            private set
+        private val thread = Thread({
+            while (!stopped) {
+                if (SystemClock.elapsedRealtime() >= deadline) {
+                    fired = true
+                    runCatching { socket.close() }
+                    return@Thread
+                }
+                try {
+                    Thread.sleep(50)
+                } catch (_: InterruptedException) {
+                    return@Thread
+                }
+            }
+        }, "carplay-check-guard").apply {
+            isDaemon = true
+            start()
+        }
+
+        /** From now, [millis] more before the socket is closed. */
+        fun extend(millis: Long) {
+            deadline = SystemClock.elapsedRealtime() + millis
+        }
+
+        fun stop() {
+            stopped = true
+            thread.interrupt()
+        }
+    }
 
     /** One RFCOMM connect to [uuid] on [device], closed again at once. Gives up after [CONNECT_TIMEOUT_MS]. */
     private fun timedConnect(device: BluetoothDevice, uuid: UUID): Attempt {

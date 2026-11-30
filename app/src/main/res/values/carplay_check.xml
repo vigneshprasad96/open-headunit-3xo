@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wireless Apple CarPlay: "Check this head unit", the parts about which Bluetooth reaches the iPhone.
+     Plain words for the driver first; technical details only in the brackets at the end. -->
+<resources>
+    <string name="cpw_check_step_android">Testing Android Bluetooth with %1$s…</string>
+    <string name="cpw_check_step_module">Testing the car\'s Bluetooth…</string>
+
+    <string name="cpw_check_link_silent">No. Android Bluetooth connects, but nothing reaches the iPhone, so wireless CarPlay cannot start over it. The car\'s Bluetooth row below is the other way. (connected in %1$d ms; no answer within %2$d s; CarPlay start %3$s)</string>
+    <string name="cpw_check_link_wrong_reply">No. The iPhone answered, but not with CarPlay data, so wireless CarPlay cannot start over Android Bluetooth. (first bytes: %1$s)</string>
+
+    <string name="cpw_check_module_the_phone">The phone</string>
+    <string name="cpw_check_module_not_tested">Not tested in the quick check. (%1$s)</string>
+    <string name="cpw_check_module_busy_aa">Not tested: wireless Android Auto is using the car\'s Bluetooth right now. Stop Android Auto, then check again.</string>
+    <string name="cpw_check_module_busy">Not tested: another app on the head unit is using the car\'s Bluetooth service, so it did not answer. Check again later. (%1$s)</string>
+    <string name="cpw_check_module_no_phone">No phone is connected to the car\'s Bluetooth. Connect the iPhone to the car\'s Bluetooth as for calls, keep it unlocked, then check again. (%1$s)</string>
+    <string name="cpw_check_module_no_carplay">No. %1$s is connected to the car\'s Bluetooth, but no CarPlay data comes back through it, so wireless CarPlay cannot start that way. (%2$s)</string>
+
+    <string name="cpw_check_verdict_both">Wireless CarPlay can work on this head unit, over Android Bluetooth and over the car\'s Bluetooth.</string>
+    <string name="cpw_check_route_android_chosen">Android Bluetooth (already chosen in Bluetooth for CarPlay)</string>
+    <string name="cpw_check_route_module_chosen">the car\'s Bluetooth (already chosen in Bluetooth for CarPlay)</string>
+</resources>

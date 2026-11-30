@@ -16,6 +16,8 @@
     <string name="cpw_check_module_no_carplay">No. %1$s is connected to the car\'s Bluetooth, but no CarPlay data comes back through it, so wireless CarPlay cannot start that way. (%2$s)</string>
 
     <string name="cpw_check_verdict_both">Wireless CarPlay can work on this head unit, over Android Bluetooth and over the car\'s Bluetooth.</string>
+    <string name="cpw_check_verdict_android_left">Not proven yet. The car\'s Bluetooth cannot start CarPlay on this head unit, so Android Bluetooth is the only way: do what the rows marked ! say, then check again with the iPhone near and unlocked.</string>
+    <string name="cpw_check_verdict_module_left">Not proven yet. Android Bluetooth cannot reach the iPhone on this head unit, so the car\'s Bluetooth is the only way: do what its row marked ! says, then check again with the iPhone near and unlocked.</string>
     <string name="cpw_check_route_android_chosen">Android Bluetooth (already chosen in Bluetooth for CarPlay)</string>
     <string name="cpw_check_route_module_chosen">the car\'s Bluetooth (already chosen in Bluetooth for CarPlay)</string>
 </resources>

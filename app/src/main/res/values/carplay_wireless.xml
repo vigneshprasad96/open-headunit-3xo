@@ -55,7 +55,7 @@
     <string name="cpw_check_iphone_chosen_connected">%1$s is paired, chosen and connected now.</string>
     <string name="cpw_check_iphone_unpaired">The chosen iPhone is no longer paired with Android\'s Bluetooth. Pair it again from the iPhone row.</string>
     <string name="cpw_check_iphone_not_chosen">An iPhone is paired but not chosen. Choose it in the iPhone row.</string>
-    <string name="cpw_check_iphone_none">No iPhone is paired with Android\'s Bluetooth. Pairing with the car\'s Bluetooth app is not enough: use the iPhone row.</string>
+    <string name="cpw_check_iphone_none">No iPhone is paired with the head unit\'s own Bluetooth. Pairing in the car\'s Bluetooth app is not enough: pair it from the iPhone row › Pair a new iPhone.</string>
 
     <string name="cpw_check_link">iPhone answers over Bluetooth</string>
     <string name="cpw_check_link_ok">Yes: the iPhone answered with CarPlay data in %1$d ms. Wireless CarPlay can start over Android Bluetooth.</string>

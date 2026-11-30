@@ -138,7 +138,8 @@ object WirelessCheck {
         fun progress(text: Int, vararg args: Any) {
             runCatching { onProgress(c.getString(text, *args)) }
         }
-        val sessionOpen = OpenHeadunitBridge.screenOpen() || OpenHeadunitBridge.sessionActive()
+        // Asked again before each test: a CarPlay start can begin while the check runs.
+        fun sessionOpen() = OpenHeadunitBridge.screenOpen() || OpenHeadunitBridge.sessionActive()
         var android = Answer.UNKNOWN
         var module = Answer.UNKNOWN
 
@@ -195,7 +196,7 @@ object WirelessCheck {
 
         // --- Does the iPhone answer over this Bluetooth? ------------------------------------------
         if (talkToIphone && adapter != null && bluetoothOn && socketsWork && chosen != null) {
-            if (sessionOpen) {
+            if (sessionOpen()) {
                 add(Level.INFO, R.string.cpw_check_link, c.getString(R.string.cpw_check_link_skipped_session))
             } else {
                 progress(R.string.cpw_check_step_android, CarPlayWireless.name(chosen))
@@ -261,7 +262,7 @@ object WirelessCheck {
                 }
                 null -> add(Level.INFO, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_module_not_tested, facts.summary()))
             }
-            sessionOpen -> add(Level.INFO, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_link_skipped_session))
+            sessionOpen() -> add(Level.INFO, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_link_skipped_session))
             else -> {
                 progress(R.string.cpw_check_step_module)
                 // Leave a little of the minute for the rows after this one.
@@ -364,21 +365,19 @@ object WirelessCheck {
         val moduleRoute = c.getString(
             if (chosenRoute == CarPlayWireless.Route.CAR_MODULE) R.string.cpw_check_route_module_chosen
             else R.string.cpw_check_route_module)
-        val route = when {
-            android == Answer.WORKS -> androidRoute
-            module == Answer.WORKS -> moduleRoute
-            else -> null
+        val route = if (android == Answer.WORKS) androidRoute else moduleRoute
+        val kind = verdictOf(essentialFail != null, essentialWarn, android, module)
+        val summary = when (kind) {
+            Verdict.ESSENTIAL_MISSING -> c.getString(R.string.cpw_check_verdict_fail, essentialFail?.title ?: "?")
+            Verdict.BOTH_ROUTES -> c.getString(R.string.cpw_check_verdict_both)
+            Verdict.ROUTE -> c.getString(R.string.cpw_check_verdict_ok_route, route)
+            Verdict.ROUTE_WITH_TODO -> c.getString(R.string.cpw_check_verdict_ok_route_but, route)
+            Verdict.USB_ONLY -> c.getString(R.string.cpw_check_verdict_no_route)
+            Verdict.ONLY_ANDROID_LEFT -> c.getString(R.string.cpw_check_verdict_android_left)
+            Verdict.ONLY_MODULE_LEFT -> c.getString(R.string.cpw_check_verdict_module_left)
+            Verdict.UNPROVEN -> c.getString(R.string.cpw_check_verdict_unproven)
         }
-        val (verdict, summary) = when {
-            essentialFail != null -> Level.FAIL to c.getString(R.string.cpw_check_verdict_fail, essentialFail.title)
-            android == Answer.WORKS && module == Answer.WORKS ->
-                (if (essentialWarn) Level.WARN else Level.OK) to c.getString(R.string.cpw_check_verdict_both)
-            route != null && !essentialWarn -> Level.OK to c.getString(R.string.cpw_check_verdict_ok_route, route)
-            route != null -> Level.WARN to c.getString(R.string.cpw_check_verdict_ok_route_but, route)
-            android == Answer.NO && module == Answer.NO -> Level.FAIL to c.getString(R.string.cpw_check_verdict_no_route)
-            else -> Level.WARN to c.getString(R.string.cpw_check_verdict_unproven)
-        }
-        val result = Result(rows, verdict, summary, now, android, module)
+        val result = Result(rows, kind.level, summary, now, android, module)
         AppLog.i(result.asText())
         if (talkToIphone) {
             c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -387,6 +386,49 @@ object WirelessCheck {
                 .apply()
         }
         return result
+    }
+
+    /** The check's final answer, before it is put in words. */
+    internal enum class Verdict(val level: Level) {
+        /** Something both routes need is missing (identity, Wi-Fi). */
+        ESSENTIAL_MISSING(Level.FAIL),
+
+        /** The iPhone answered over both Bluetooth routes. */
+        BOTH_ROUTES(Level.OK),
+
+        /** The iPhone answered over one route. */
+        ROUTE(Level.OK),
+
+        /** One route works, and a Wi-Fi row still has something to improve. */
+        ROUTE_WITH_TODO(Level.WARN),
+
+        /** Neither Bluetooth reaches the iPhone: CarPlay only works with the cable. */
+        USB_ONLY(Level.FAIL),
+
+        /** The car's Bluetooth is ruled out; Android Bluetooth is not proven yet. */
+        ONLY_ANDROID_LEFT(Level.WARN),
+
+        /** Android Bluetooth is ruled out; the car's Bluetooth is not proven yet. */
+        ONLY_MODULE_LEFT(Level.WARN),
+
+        /** Nothing proven either way yet. */
+        UNPROVEN(Level.WARN),
+    }
+
+    /**
+     * Essential rows decide alone; of the two Bluetooth routes one answering is enough, and only the
+     * iPhone's CarPlay answer counts as working. Both ruled out means USB only.
+     */
+    internal fun verdictOf(essentialFail: Boolean, essentialWarn: Boolean, android: Answer, module: Answer): Verdict = when {
+        essentialFail -> Verdict.ESSENTIAL_MISSING
+        android == Answer.WORKS && module == Answer.WORKS ->
+            if (essentialWarn) Verdict.ROUTE_WITH_TODO else Verdict.BOTH_ROUTES
+        android == Answer.WORKS || module == Answer.WORKS ->
+            if (essentialWarn) Verdict.ROUTE_WITH_TODO else Verdict.ROUTE
+        android == Answer.NO && module == Answer.NO -> Verdict.USB_ONLY
+        module == Answer.NO -> Verdict.ONLY_ANDROID_LEFT
+        android == Answer.NO -> Verdict.ONLY_MODULE_LEFT
+        else -> Verdict.UNPROVEN
     }
 
     /**

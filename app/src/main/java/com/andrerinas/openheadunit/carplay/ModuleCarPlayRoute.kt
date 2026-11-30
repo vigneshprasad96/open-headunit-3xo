@@ -68,7 +68,11 @@ object ModuleCarPlayRoute : OpenHeadunitFlags.ModuleRoute {
     /** A mode is not worth trying with less time than this. */
     private const val MIN_TYPE_MS = 4_000L
 
-    private const val CONNECT_TIMEOUT_MS = 1_500
+    /**
+     * A refused connection comes back at once on the unit; the timeout only bounds a daemon whose
+     * queue of waiting connections is full (and Windows, where tests run, takes a second to refuse).
+     */
+    private const val CONNECT_TIMEOUT_MS = 3_000
 
     /** The socket's read timeout while an attempt watches, so the pump comes back well within a marker period. */
     private const val POLL_MS = 250
@@ -127,6 +131,19 @@ object ModuleCarPlayRoute : OpenHeadunitFlags.ModuleRoute {
 
     /** The module's address as last given by the daemon, without asking it. */
     fun knownAddress(): String? = cachedAddress
+
+    /** Forgets everything learnt in this process; for tests. */
+    internal fun resetForTest() {
+        cachedAddress = null
+        lastWorkingType = null
+        lastFailure = null
+        lastProbe = null
+        sessionChannel?.close()
+        sessionChannel = null
+        connecting.set(false)
+        probing.set(false)
+        journal.clear()
+    }
 
     /** Whether anything listens on the daemon's port now (a quick connect, then closed). */
     fun daemonReachable(): Boolean = runCatching {
@@ -313,13 +330,15 @@ object ModuleCarPlayRoute : OpenHeadunitFlags.ModuleRoute {
         }
         try {
             val results = ArrayList<ModuleTypeResult>()
+            // A squeezed share of the deadline is not worth a mode; an explicitly short look still is.
+            val floor = minOf(MIN_TYPE_MS, millisPerType)
             for ((index, type) in order.withIndex()) {
                 if (!keepGoing()) break
                 val share = (deadline - now()) / (order.size - index)
                 val budget = minOf(millisPerType, share)
-                if (results.isNotEmpty() && budget < MIN_TYPE_MS) break
+                if (results.isNotEmpty() && budget < floor) break
                 val attempt = try {
-                    attempt(host, port, type, now() + maxOf(budget, MIN_TYPE_MS), keepBytes = false, isCancelled = { !keepGoing() })
+                    attempt(host, port, type, now() + maxOf(budget, floor), keepBytes = false, isCancelled = { !keepGoing() })
                 } catch (e: Exception) {
                     Attempt(ModuleTypeResult(type, ModuleReach.UNREACHABLE, detail = "${e.javaClass.simpleName}: ${e.message}"), null)
                 }

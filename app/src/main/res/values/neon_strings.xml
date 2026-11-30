@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Neon home (fragment_home_neon): the Synthwave theme's home in Apple CarPlay's manner. -->
+<resources>
+    <string name="neon_open_carplay">Open CarPlay</string>
+    <string name="neon_greeting_morning">Good morning</string>
+    <string name="neon_greeting_afternoon">Good afternoon</string>
+    <string name="neon_greeting_evening">Good evening</string>
+    <string name="neon_greeting_night">Drive safe</string>
+</resources>

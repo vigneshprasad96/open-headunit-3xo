@@ -990,7 +990,10 @@ object HomeUiHelper {
     private fun paintTvCard(context: Context, rootView: View, card: View, decision: Decision, phoneName: String?) {
         val active = decision.status == Status.ACTIVE_SESSION
         val idle = decision.status == Status.READY || decision.status == Status.WAITING
-        card.background = UiTheme.drawable(card.context, if (active) R.attr.uiCardLiveBg else R.attr.uiCardBg)
+        // The Neon home's Android Auto pill keeps its own glass (NeonDecor marks it).
+        if (card.getTag(R.id.neon_keep_background) != true) {
+            card.background = UiTheme.drawable(card.context, if (active) R.attr.uiCardLiveBg else R.attr.uiCardBg)
+        }
         // The whole card is the button (HomeFragment): it lights up under a finger like a button.
         (card as? FrameLayout)?.foreground = UiTheme.drawable(context, R.attr.uiCardPress)
         // No chip in the corner: the status reads under the logo instead.

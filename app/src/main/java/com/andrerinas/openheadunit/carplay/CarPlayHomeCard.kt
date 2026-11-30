@@ -42,7 +42,10 @@ object CarPlayHomeCard {
         if (scope != null && scope.background !is ScopeDrawable) Synthwave.scope(scope)
         val state = state()
         val live = state == State.RUNNING
-        card.background = UiTheme.drawable(card.context, if (live) R.attr.uiCardLiveBg else R.attr.uiCardBg)
+        // The Neon home's card keeps its neon outline (NeonDecor marks it); the chip and glyph show "live".
+        if (card.getTag(R.id.neon_keep_background) != true) {
+            card.background = UiTheme.drawable(card.context, if (live) R.attr.uiCardLiveBg else R.attr.uiCardBg)
+        }
         val glyph = root.findViewById<View>(R.id.carplay_glyph)
         if (glyph != null) {
             // Aurora: the logo stays white on its tile; the tile itself turns to the accent.

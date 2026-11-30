@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- View tag (NeonDecor): the Neon home's card keeps its own background when the shared painters repaint it. -->
+    <item name="neon_keep_background" type="id" />
+</resources>

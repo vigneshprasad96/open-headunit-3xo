@@ -222,22 +222,29 @@ class HomeFragment : Fragment() {
         bento?.onDestroyView()
         bento = null
         val bentoHome = App.provide(container.context).settings.homeLayoutBento
-        // Aurora has its own arrangement of the same cards (fragment_home_aurora). It could not be
-        // tried on the unit before release, so a home that fails to build falls back to the bento
-        // layout for the rest of this run instead of leaving the car without a home screen.
-        val aurora = bentoHome && !auroraFailed &&
-            com.andrerinas.openheadunit.main.theme.UiTheme.isAurora(container.context)
+        // Aurora and Synthwave have their own arrangements of the same cards (fragment_home_aurora;
+        // fragment_home_neon, Synthwave in Apple CarPlay's manner). They could not be tried on the
+        // unit before release, so a home that fails to build falls back to the bento layout for the
+        // rest of this run instead of leaving the car without a home screen.
+        val themedHome = if (bentoHome && !auroraFailed) {
+            when (com.andrerinas.openheadunit.main.theme.UiTheme.current(container.context)) {
+                com.andrerinas.openheadunit.main.theme.UiTheme.AURORA -> R.layout.fragment_home_aurora
+                com.andrerinas.openheadunit.main.theme.UiTheme.SYNTHWAVE -> R.layout.fragment_home_neon
+                else -> null
+            }
+        } else null
+        val aurora = themedHome != null
         try {
             LayoutInflater.from(container.context).inflate(
                 when {
                     !bentoHome -> R.layout.fragment_home
-                    aurora -> R.layout.fragment_home_aurora
+                    themedHome != null -> themedHome
                     else -> R.layout.fragment_home_bento
                 }, container, true
             )
         } catch (e: RuntimeException) {
             if (!aurora) throw e
-            AppLog.e("HomeFragment: the Aurora home could not be built, using the bento layout: ${e.message}")
+            AppLog.e("HomeFragment: the themed home could not be built, using the bento layout: ${e.message}")
             auroraFailed = true
             container.removeAllViews()
             inflateHomeContent(container)
@@ -286,10 +293,13 @@ class HomeFragment : Fragment() {
             bento = try {
                 com.andrerinas.openheadunit.main.bento.BentoHomeController(
                     container, openAppDrawer = { openAppDrawer() }, openProjection = { openProjection() }
-                ).also { it.onViewCreated() }
+                ).also {
+                    it.onViewCreated()
+                    if (themedHome == R.layout.fragment_home_neon) com.andrerinas.openheadunit.main.bento.NeonDecor.apply(container)
+                }
             } catch (e: RuntimeException) {
                 if (!aurora) throw e
-                AppLog.e("HomeFragment: the Aurora home could not be bound, using the bento layout: ${e.message}")
+                AppLog.e("HomeFragment: the themed home could not be bound, using the bento layout: ${e.message}")
                 auroraFailed = true
                 container.removeAllViews()
                 inflateHomeContent(container)

@@ -242,12 +242,9 @@ class HomeFragment : Fragment() {
                     else -> R.layout.fragment_home_bento
                 }, container, true
             )
-        } catch (e: RuntimeException) {
+        } catch (e: Throwable) {
             if (!aurora) throw e
-            AppLog.e("HomeFragment: the themed home could not be built, using the bento layout: ${e.message}")
-            auroraFailed = true
-            container.removeAllViews()
-            inflateHomeContent(container)
+            themedHomeFailed(container, e, "built")
             return
         }
         selfModeTile = container.findViewById(R.id.self_mode_button)
@@ -293,19 +290,64 @@ class HomeFragment : Fragment() {
             bento = try {
                 com.andrerinas.openheadunit.main.bento.BentoHomeController(
                     container, openAppDrawer = { openAppDrawer() }, openProjection = { openProjection() }
-                ).also {
-                    it.onViewCreated()
-                    if (themedHome == R.layout.fragment_home_neon) com.andrerinas.openheadunit.main.bento.NeonDecor.apply(container)
-                }
-            } catch (e: RuntimeException) {
+                ).also { it.onViewCreated() }
+            } catch (e: Throwable) {
                 if (!aurora) throw e
-                AppLog.e("HomeFragment: the themed home could not be bound, using the bento layout: ${e.message}")
-                auroraFailed = true
-                container.removeAllViews()
-                inflateHomeContent(container)
+                themedHomeFailed(container, e, "bound")
                 return
             }
+            // The neon look is decoration: if it fails, the Neon home stays, plainer, and says why.
+            if (themedHome == R.layout.fragment_home_neon) {
+                try {
+                    com.andrerinas.openheadunit.main.bento.NeonDecor.apply(container)
+                } catch (e: Throwable) {
+                    AppLog.e("HomeFragment: the Neon home's decoration failed: ${describeFailure(e)}")
+                    showHomeFailure(container, getString(R.string.neon_decor_failed, describeFailure(e)))
+                }
+            }
         }
+    }
+
+    /**
+     * A themed home (Aurora, Neon) failed to build or bind: the bento layout for the rest of this run,
+     * with the reason on screen. The Neon home's first car test fell back without a word, and the unit
+     * gives no log without developer steps, so the driver's photo of this bar is the bug report.
+     */
+    private fun themedHomeFailed(container: FrameLayout, e: Throwable, stage: String) {
+        val reason = describeFailure(e)
+        AppLog.e("HomeFragment: the themed home could not be $stage, using the bento layout: $reason")
+        auroraFailed = true
+        container.removeAllViews()
+        inflateHomeContent(container)
+        showHomeFailure(container, getString(R.string.neon_home_failed, stage, reason))
+    }
+
+    /** The exception, its root cause and the first frame of this app's code, in one line. */
+    private fun describeFailure(e: Throwable): String {
+        var root: Throwable = e
+        while (root.cause != null && root.cause !== root) root = root.cause!!
+        val frame = (root.stackTrace + e.stackTrace).firstOrNull { it.className.startsWith("com.andrerinas") }
+        return buildString {
+            append(e.javaClass.simpleName).append(": ").append(e.message?.take(160) ?: "")
+            if (root !== e) append(" | cause ").append(root.javaClass.simpleName).append(": ").append(root.message?.take(160) ?: "")
+            if (frame != null) append(" | at ").append(frame.className.substringAfterLast('.')).append('.')
+                .append(frame.methodName).append(" (").append(frame.fileName).append(':').append(frame.lineNumber).append(')')
+        }
+    }
+
+    /** A red bar across the foot of the home with [text]; a tap hides it. */
+    private fun showHomeFailure(container: FrameLayout, text: String) {
+        val bar = android.widget.TextView(container.context).apply {
+            this.text = text
+            setTextColor(android.graphics.Color.WHITE)
+            setBackgroundColor(0xF0B00020.toInt())
+            textSize = 13f
+            val pad = (10 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad / 2, pad, pad / 2)
+            setOnClickListener { (parent as? android.view.ViewGroup)?.removeView(this) }
+        }
+        container.addView(bar, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM))
     }
 
     /** The Aurora home failed to build or bind in this run; the bento layout is used instead. */

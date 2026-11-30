@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Neon home (fragment_home_neon): the Synthwave theme's home in Apple CarPlay's manner. -->
 <resources>
+    <string name="neon_home_failed">The new home screen could not be %1$s, so the classic one is shown. Please send a photo of this bar (tap it to hide it). Reason: %2$s</string>
+    <string name="neon_decor_failed">The neon look could not be drawn (the home still works). Please send a photo of this bar (tap it to hide it). Reason: %1$s</string>
     <string name="neon_open_carplay">Open CarPlay</string>
     <string name="neon_greeting_morning">Good morning</string>
     <string name="neon_greeting_afternoon">Good afternoon</string>

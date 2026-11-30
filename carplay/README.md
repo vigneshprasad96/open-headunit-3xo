@@ -34,6 +34,15 @@ notices are in [`licenses/`](licenses/). CarPlay is Apple's; this is not an Appl
   turns wireless on, copies the right-hand-drive setting, and sets the car's name and make where
   DiPlay would say "DiPlay"/"BYD". Wireless CarPlay *adapters* cannot work: they need the unit's USB
   port in device mode.
+  - The car joins a wireless session (its Bluetooth music released, "Connected" on the home, the
+    module's link dropped when the iPhone asks) only once the iPhone projects
+    (`OpenHeadunitBridge.onProjectionChanged`); a USB session still joins with its connection. On
+    the car's-module route the module's link with the iPhone is never dropped: it carries CarPlay's
+    Bluetooth.
+  - The iPhone must answer iAP2 over the Bluetooth link within 30 s, and on the module route the
+    module must give its address before the Wi-Fi is changed. Such Bluetooth failures
+    (`BLUETOOTH_NO_ANSWER`, `CAR_BLUETOOTH_NO_ANSWER`) are retried within DiPlay's startup budget
+    (5 retries); then the CarPlay screen stops and says in plain words what to try.
 - **First connection** asks for: USB access (choose "always"), the local VPN (it only carries the
   USB link to the iPhone), microphone, and "Trust" on the iPhone.
 - **Steering wheel**: next / previous / play-pause reach CarPlay through the unit firmware's media
@@ -122,20 +131,39 @@ Kept as close to upstream as possible so a newer DiPlay can be copied over:
   - the connecting screen hides "Back to DiPlay" and the gesture hint, and calls
     `paintWaitingScreen` and `decorateScreen`;
   - the accessory and AirPlay names are `OpenHeadunitBridge.carName`;
-  - two lines in `CarPlayBackgroundSession` tell `OpenHeadunitBridge` when a session starts and ends.
+  - two lines in `CarPlayBackgroundSession` tell `OpenHeadunitBridge` when a session starts and ends;
+  - where `CarPlayBackgroundSession.active` changes (`onSessionActive`, `onSessionEnded`, and
+    `clear()` while it was set), `OpenHeadunitBridge.projectionChanged` tells the host that the
+    iPhone projects or stopped;
+  - `describe()` and `friendlyStage()` show the stage lines of `BLUETOOTH_NO_ANSWER` and
+    `CAR_BLUETOOTH_NO_ANSWER` as they are.
+- `ui/.../ConnectionFailureGuidance.kt`, `ui/.../LastConnectionProblem.kt`: the help and the
+  last-problem line for those two failures; their five strings are added to
+  `ui/src/main/res/values/strings.xml` (English only).
 - `ui/.../DiPlaySessionService.kt`: the notification is titled with the car's name.
 - `ui/.../DiagnosticExportStore.kt`: reports go to `Downloads/OpenHeadunit`.
 - `ui/.../OpenHeadunitBridge.kt`, `ui/.../CarPlaySettings.kt`: new, the app's window into CarPlay
-  (including the wireless settings and the report's extra lines).
+  (including the wireless settings, the report's extra lines, `onProjectionChanged` and
+  `sessionOverCarModule()`).
 - `ui/.../CarPlayHostActivity.kt`: `AirPlayConfig.entertainmentSampleRate` from
   `OpenHeadunitFlags.entertainmentSampleRate` (44.1 kHz when the unit runs at it and the driver chose it).
 - `engine/.../OpenHeadunitFlags.kt`: new, the host's switches (`moduleRoute`, `onBluetoothHandoff`,
-  `entertainmentSampleRate`, `callsOnMediaPath`, `phoneLogCapture`).
+  `entertainmentSampleRate`, `callsOnMediaPath`, `phoneLogCapture`) and `canonicalBluetoothAddress`.
+- `engine/.../network/WirelessStartupPolicy.kt`: `WirelessStartupFailure.BLUETOOTH_NO_ANSWER` and
+  `CAR_BLUETOOTH_NO_ANSWER` (both retried within `MAX_STARTUP_RETRIES`), `BLUETOOTH_LINK_READY_MILLIS`
+  (30 s) and `bluetoothStageFailure`.
 - `engine/.../orchestration/CarPlayController.kt`:
   - `onBluetoothHandoff` is called for wireless sessions too (the module lets go of the iPhone);
   - `runWireless` skips Android's Bluetooth checks and takes its iAP2 bytes from
     `OpenHeadunitFlags.moduleRoute` when the host set it;
-  - `isWireless()` for the host.
+  - on that route it asks for the module's address before starting the Wi-Fi and canonicalizes it
+    (iAP2 and AirPlay's `bluetoothIDs`); none ends the attempt as `CAR_BLUETOOTH_NO_ANSWER` instead of
+    falling back to the Android adapter's address;
+  - `awaitBluetoothLinkReady`: the iAP2 link over Bluetooth must be ready (marker echo and link
+    synchronization) within `BLUETOOTH_LINK_READY_MILLIS`, else `BLUETOOTH_NO_ANSWER`;
+  - failures while choosing the iPhone and opening its link are reported through
+    `bluetoothStageFailure`, so they count against the startup retries;
+  - `isWireless()` and `bluetoothOverCarModule()` for the host.
 - `ui/consumer-rules.pro`: new, keeps DiPlay's classes whole under R8 (DiPlay ships unshrunk).
 - Tests were not copied.
 

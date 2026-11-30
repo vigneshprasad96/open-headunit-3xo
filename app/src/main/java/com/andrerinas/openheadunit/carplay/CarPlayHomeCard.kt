@@ -18,7 +18,9 @@ import com.shilapi.xcertplay.OpenHeadunitBridge
  *  - no CarPlay: "Tap to connect over USB" (a tap opens CarPlay for a plugged-in iPhone, else says
  *    "No device found");
  *  - connecting: "Connecting to iPhone…" (a tap shows the CarPlay screen);
- *  - running: a cyan edge, the logo pulsing, "iPhone · Connected · tap to open".
+ *  - running: a cyan edge, the logo pulsing, "iPhone · Connected · tap to open". USB from its
+ *    connection on; wireless only once the iPhone projects ([CarPlaySession.active]), so a wireless
+ *    attempt that never gets that far reads "Connecting…" while its screen is open.
  */
 object CarPlayHomeCard {
 

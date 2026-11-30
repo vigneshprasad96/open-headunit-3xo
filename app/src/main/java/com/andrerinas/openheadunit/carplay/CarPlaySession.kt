@@ -3,6 +3,7 @@ package com.andrerinas.openheadunit.carplay
 import android.content.Context
 import android.widget.Toast
 import com.andrerinas.openheadunit.R
+import com.andrerinas.openheadunit.connection.carkey.topway.TopwayCallBridge
 import com.andrerinas.openheadunit.main.bento.TopwayForegroundKeeper
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.ToastUtils
@@ -14,6 +15,9 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Hooks Open Headunit into the CarPlay stack once, at app start, and says whether a CarPlay session
  * runs (for the home's CarPlay card and the wheel keys). Updated on the main thread.
+ *
+ * The wheel keys follow the connection; the car itself (its Bluetooth music, the home's
+ * "Connected") joins a USB session with its connection and a wireless one when the iPhone projects.
  *
  * With the hooks set, the CarPlay stack never shows a screen of its own: Back, the car icon in
  * CarPlay and the round Home button go to this app's home, its settings requests to Head Unit
@@ -29,7 +33,7 @@ object CarPlaySession {
      * so calls can only go over CarPlay. On by default: kept on the car's Bluetooth, the iPhone also
      * rings the module, and TopWay's service then mutes Android's music path, which carries the
      * CarPlay call, so the caller was not heard. The module reconnects the phone when CarPlay ends
-     * (TopwayCallBridge).
+     * (TopwayCallBridge). Never while wireless CarPlay's Bluetooth runs through the module itself.
      */
     fun dropBluetoothDuringCarPlay(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_DROP_BLUETOOTH, true)
@@ -39,9 +43,6 @@ object CarPlaySession {
     }
 
     private const val KEY_MATCH_RATE = "match_unit_sample_rate"
-
-    /** Module route: how long after disableBluetooth the module lets go of the iPhone (see install). */
-    private const val MODULE_DROP_DELAY_MS = 6_000L
 
     /**
      * CarPlay at the unit's own sample rate. Only offered when the unit's output runs at 44.1 kHz:
@@ -65,7 +66,24 @@ object CarPlaySession {
     }
 
     private val _active = MutableStateFlow(false)
+
+    /**
+     * The car is part of a CarPlay session: its Bluetooth music released, the home saying Connected.
+     * USB: from the connection on, as always. Wireless: only while the iPhone projects
+     * ([OpenHeadunitBridge.onProjectionChanged]), so an attempt that never gets that far changes
+     * nothing in the car.
+     */
     val active: StateFlow<Boolean> = _active.asStateFlow()
+
+    /** The car joined a wireless session (at its picture), so the picture's end ends it too. Main thread. */
+    private var joinedWireless = false
+
+    /**
+     * The iPhone asked the car to drop Bluetooth before the car had joined the wireless session (the
+     * picture's event comes on its own): done when it joins, forgotten when the session ends first.
+     */
+    private var handoffPending = false
+    private var handoffDevice: String? = null
 
     fun install(context: Context) {
         val app = context.applicationContext
@@ -105,25 +123,99 @@ object CarPlaySession {
         val bluetooth = com.andrerinas.openheadunit.App.provide(app).topwayCallBridge
         val main = android.os.Handler(android.os.Looper.getMainLooper())
         com.shilapi.xcertplay.OpenHeadunitFlags.onBluetoothHandoff = { deviceId ->
-            // Over the car's module, the module also carries CarPlay's Bluetooth start until the
-            // iPhone has moved it to Wi-Fi: let go of the phone a little later, not under that link.
-            val overModule = OpenHeadunitBridge.sessionWireless() &&
-                CarPlayWireless.route(app) == CarPlayWireless.Route.CAR_MODULE
-            main.postDelayed({
-                if (dropBluetoothDuringCarPlay(app)) {
-                    bluetooth.dropLinkForCarPlay(deviceId)
-                } else {
-                    AppLog.i("CarPlay: the iPhone asked the car to drop Bluetooth (device=$deviceId); " +
-                        "kept, as set in Settings")
-                }
-            }, if (overModule) MODULE_DROP_DELAY_MS else 0L)
+            main.post { onBluetoothHandoff(app, bluetooth, deviceId) }
         }
         OpenHeadunitBridge.onSessionChanged = { running ->
-            if (_active.value != running) AppLog.i("CarPlay: session ${if (running) "started" else "ended"}")
-            _active.value = running
-            CarPlayTopwayKeys.onSessionChanged(running)
-            bluetooth.onCarPlayChanged(running)
-            if (running) CarPlayWireless.onSessionStarted(app)
+            when {
+                !running -> {
+                    if (_active.value) AppLog.i("CarPlay: session ended")
+                    _active.value = false
+                    CarPlayTopwayKeys.onSessionChanged(false)
+                    carLeaves(bluetooth)
+                }
+                OpenHeadunitBridge.sessionWireless() -> {
+                    // Wireless: the wheel keys listen from now on; the car joins in once the iPhone projects.
+                    if (!_active.value) AppLog.i("CarPlay: wireless connection; the car joins in when the iPhone projects")
+                    CarPlayTopwayKeys.onSessionChanged(true)
+                }
+                else -> {
+                    // USB, as before: the car joins in with the connection.
+                    if (!_active.value) AppLog.i("CarPlay: session started")
+                    _active.value = true
+                    CarPlayTopwayKeys.onSessionChanged(true)
+                    carJoins(app, bluetooth, wireless = false)
+                }
+            }
+        }
+        OpenHeadunitBridge.onProjectionChanged = { projecting ->
+            if (projecting) {
+                wirelessProjects(app, bluetooth)
+            } else {
+                handoffPending = false
+                if (joinedWireless) {
+                    AppLog.i("CarPlay: session ended (wireless: the iPhone stopped projecting)")
+                    _active.value = false
+                    carLeaves(bluetooth)
+                }
+            }
+        }
+    }
+
+    /** A wireless session's picture is up: the car joins in. Nothing for USB, which joined at its connection. */
+    private fun wirelessProjects(app: Context, bluetooth: TopwayCallBridge) {
+        if (_active.value || !OpenHeadunitBridge.sessionWireless()) return
+        AppLog.i("CarPlay: session started (wireless: the iPhone projects)")
+        _active.value = true
+        carJoins(app, bluetooth, wireless = true)
+    }
+
+    /**
+     * The car joins the session: Bluetooth music released (the module's link kept when it carries this
+     * session's Bluetooth), automatic starts trusted again, and a handoff that came first carried out.
+     */
+    private fun carJoins(app: Context, bluetooth: TopwayCallBridge, wireless: Boolean) {
+        joinedWireless = wireless
+        bluetooth.onCarPlayChanged(true, keepModuleLink = wireless && OpenHeadunitBridge.sessionOverCarModule())
+        CarPlayWireless.onSessionStarted(app)
+        if (handoffPending) {
+            handoffPending = false
+            onBluetoothHandoff(app, bluetooth, handoffDevice)
+        }
+    }
+
+    /** The car leaves the session (idempotent): music given back, or the dropped phone asked back. */
+    private fun carLeaves(bluetooth: TopwayCallBridge) {
+        joinedWireless = false
+        handoffPending = false
+        handoffDevice = null
+        bluetooth.onCarPlayChanged(false)
+    }
+
+    /**
+     * The iPhone sent disableBluetooth during its AirPlay session: the car's module lets go of it, so
+     * calls come through CarPlay. Not when the session's Bluetooth runs through the module (that link
+     * carries it), nor when the driver turned it off; for a wireless session only once the car has
+     * joined in, since the handoff can come before the picture's event. Main thread.
+     */
+    private fun onBluetoothHandoff(app: Context, bluetooth: TopwayCallBridge, deviceId: String?) {
+        when {
+            OpenHeadunitBridge.sessionOverCarModule() ->
+                AppLog.i("CarPlay: the iPhone asked the car to drop Bluetooth (device=$deviceId); kept: " +
+                    "the car's module carries this session's Bluetooth")
+            !dropBluetoothDuringCarPlay(app) ->
+                AppLog.i("CarPlay: the iPhone asked the car to drop Bluetooth (device=$deviceId); " +
+                    "kept, as set in Settings")
+            !_active.value && !OpenHeadunitBridge.sessionActive() -> {
+                handoffPending = true
+                handoffDevice = deviceId
+                AppLog.i("CarPlay: the iPhone asked the car to drop Bluetooth (device=$deviceId); " +
+                    "dropping once its picture session is up")
+            }
+            else -> {
+                // The picture may be up before its event arrives: the car joins in first.
+                wirelessProjects(app, bluetooth)
+                bluetooth.dropLinkForCarPlay(deviceId)
+            }
         }
     }
 }

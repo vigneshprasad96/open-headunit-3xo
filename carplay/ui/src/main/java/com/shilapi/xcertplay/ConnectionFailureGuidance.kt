@@ -31,6 +31,10 @@ internal object ConnectionFailureGuidance {
         }
         when (failure.startupFailure) {
             WirelessStartupFailure.BLUETOOTH_UNUSABLE -> return R.string.connection_help_bluetooth_unusable
+            // Open Headunit: wireless CarPlay's Bluetooth start; the car's module route has no pairing of its own.
+            WirelessStartupFailure.BLUETOOTH_NO_ANSWER -> return if (OpenHeadunitFlags.moduleRoute != null)
+                R.string.connection_help_bluetooth_no_answer_module else R.string.connection_help_bluetooth_no_answer
+            WirelessStartupFailure.CAR_BLUETOOTH_NO_ANSWER -> return R.string.connection_help_car_bluetooth_no_answer
             WirelessStartupFailure.WIFI_DIRECT_BESIDE_HOTSPOT -> return R.string.connection_help_wifi_direct_beside_hotspot
             WirelessStartupFailure.HOTSPOT_NOT_READY,
             WirelessStartupFailure.HOTSPOT_CONFIGURATION -> return network(mode)

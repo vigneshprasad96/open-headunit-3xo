@@ -289,6 +289,8 @@ class CarPlayController(
     private val wirelessResourceLock = Any()
     private val wirelessFailureReported = AtomicBoolean(false)
     @Volatile private var instantBluetoothLink: InstantBluetoothLink? = null
+    /** Open Headunit: the current wireless run starts over the car's own Bluetooth module. */
+    @Volatile private var carModuleRun = false
     @Volatile private var firstTcpWatchdog: FirstTcpWatchdog? = null
     @Volatile private var wiredStartWatchdog: WiredStartWatchdog? = null
     @Volatile private var wiredSessionActive = false
@@ -509,6 +511,12 @@ class CarPlayController(
 
     /** Open Headunit: this controller runs wireless CarPlay (Bluetooth and Wi-Fi), not USB. */
     fun isWireless(): Boolean = config.transport == CarPlayTransport.WIRELESS
+
+    /**
+     * Open Headunit: this wireless session started its Bluetooth through the car's own module
+     * ([com.shilapi.xcertplay.OpenHeadunitFlags.moduleRoute]); the module's phone link carries it.
+     */
+    fun bluetoothOverCarModule(): Boolean = isWireless() && carModuleRun
 
     /** Nonblocking identity for wheel controls: only an unclosed phone with an accepted primary stream. */
     fun activeAirPlaySessionToken(): Any? {
@@ -1322,6 +1330,9 @@ class CarPlayController(
     }
 
     private fun runWireless(generation: Int) {
+        // Open Headunit: set while the Bluetooth stage runs (choosing the iPhone, its link, its iAP2
+        // answer); a failure there counts against the startup retries (bluetoothStageFailure).
+        var inBluetoothStage = false
         try {
             debugLog("wireless bring-up generation=$generation starting")
             closeWirelessStack(generation = generation)
@@ -1357,6 +1368,7 @@ class CarPlayController(
                 ?: throw IOException("MFi coprocessor client is unavailable")
             // Open Headunit: the car's own Bluetooth module instead of Android's, when the host set it.
             val moduleRoute = com.shilapi.xcertplay.OpenHeadunitFlags.moduleRoute
+            carModuleRun = moduleRoute != null
             if (moduleRoute == null) {
                 // Wireless CarPlay begins over Bluetooth: a radio that is off is found before the Wi-Fi is changed.
                 val initialAdapter = currentBluetoothAdapter()
@@ -1372,6 +1384,9 @@ class CarPlayController(
             } else {
                 debugLog("wireless Bluetooth bootstrap through the car's own Bluetooth module (Open Headunit)")
             }
+            // Open Headunit: the module's address is asked for before the Wi-Fi is changed; none ends the attempt.
+            val moduleBluetoothMac = moduleRoute?.let(::carModuleBluetoothMac)
+            if (moduleRoute != null && isStaleWirelessRun(generation)) return
             val hotspotInfo = startWirelessHotspot(generation)
             if (isStaleWirelessRun(generation)) {
                 return
@@ -1453,11 +1468,12 @@ class CarPlayController(
             val device: android.bluetooth.BluetoothDevice?
             val hostBluetoothMac: String
             if (moduleRoute != null) {
-                // The iPhone pairs with the module (the car's Bluetooth name), so that is the car's address.
+                // The iPhone pairs with the module (the car's Bluetooth name), so that is the car's address,
+                // for iAP2 and for AirPlay's bluetoothIDs; never the Android adapter's, which it does not know.
                 device = null
-                hostBluetoothMac = moduleRoute.localAddress { debugLog("module: $it") }
-                    ?: currentBluetoothAdapter()?.let(::accessoryBluetoothMac)
-                    ?: airPlayConfig.btMac
+                hostBluetoothMac = moduleBluetoothMac
+                    ?: throw WirelessStartupException(WirelessStartupFailure.CAR_BLUETOOTH_NO_ANSWER,
+                        WirelessStartupPolicy.CAR_BLUETOOTH_NO_ANSWER_MESSAGE)
                 debugLog("wireless Bluetooth target: the phone on the car's module localBt=$hostBluetoothMac")
             } else {
                 val adapter = currentBluetoothAdapter()
@@ -1468,7 +1484,9 @@ class CarPlayController(
                 }
                 if (!adapter.isEnabled) throw IOException(BluetoothRadioCheck.RADIO_OFF)
                 if (!bluetoothRecoveryComplete) throw IOException("Bluetooth recovery did not complete before the handshake")
+                inBluetoothStage = true // Open Headunit: an iPhone not paired or not chosen counts against the retries
                 device = selectWirelessBluetoothDevice(adapter)
+                inBluetoothStage = false
                 hostBluetoothMac = accessoryBluetoothMac(adapter)
                 debugLog(
                     "wireless selected Bluetooth target name=${device.name ?: "unknown"} " +
@@ -1545,6 +1563,7 @@ class CarPlayController(
             }
 
             onStatus(CarPlayStatus.ConnectingBluetooth)
+            inBluetoothStage = true // Open Headunit: until the iPhone answers iAP2 over the link (below)
             val stream: BluetoothRfcommDuplexStream
             if (moduleRoute != null || device == null) {
                 // Open Headunit: iAP2 through the car's own Bluetooth module. The link carries the
@@ -1637,6 +1656,10 @@ class CarPlayController(
             if (isStaleWirelessRun(generation)) {
                 return
             }
+            // Open Headunit: only the iPhone's answer (marker echo and link synchronization) proves the
+            // Bluetooth link; a silent one fails now instead of at the 5-minute identification limit.
+            if (!awaitBluetoothLinkReady(channel, generation, overModule = moduleRoute != null)) return
+            inBluetoothStage = false
             val wirelessIdentification = Iap2WirelessIdentification(hostBluetoothMac, hotspotInfo.ssid)
             val bootstrapIdentification = config.identification.forWirelessLink(
                 Iap2WirelessLinkRole.BLUETOOTH_BOOTSTRAP,
@@ -1739,7 +1762,8 @@ class CarPlayController(
                 // real: say so instead of retrying into the same failure.
                 val unreal = instantBluetoothLink?.takeIf { it.generation == generation }
                     ?.let { unrealBluetoothFailure(it, "failure") }
-                fail(unreal ?: error, generation)
+                // Open Headunit: a Bluetooth-stage failure counts against the startup retries.
+                fail(unreal ?: if (inBluetoothStage) WirelessStartupPolicy.bluetoothStageFailure(error) else error, generation)
                 closeWirelessStack(generation = generation)
             }
         }
@@ -2780,6 +2804,51 @@ class CarPlayController(
             "Android Bluetooth on this head unit reports ${BluetoothLinkCheck.UNREAL_MARK}: " +
                 "a connection to a service no phone offers also succeeded in ${controlMillis}ms",
         )
+    }
+
+    /**
+     * Open Headunit: waits for the iPhone to answer the iAP2 link opened over Bluetooth (its marker
+     * echo and the link synchronization), at most [WirelessStartupPolicy.BLUETOOTH_LINK_READY_MILLIS].
+     * Some links "connect" and then carry nothing (an Android Bluetooth that reaches no phone, a
+     * module that forwards no byte), and the attempt then waited out the identification limit.
+     * True when ready, false when this run went stale meanwhile; throws BLUETOOTH_NO_ANSWER on
+     * silence, and the link's own failure when it ended.
+     */
+    private fun awaitBluetoothLinkReady(channel: Iap2Session, generation: Int, overModule: Boolean): Boolean {
+        val started = System.nanoTime()
+        val ready = channel.awaitReady(WirelessStartupPolicy.BLUETOOTH_LINK_READY_MILLIS)
+        connectionDiagnostic("Bluetooth iAP2 link ready=$ready elapsedMs=${elapsedMillis(started)} " +
+            "route=${if (overModule) "car-module" else "android"}")
+        if (ready) return true
+        if (isStaleWirelessRun(generation)) return false
+        throw WirelessStartupException(
+            WirelessStartupFailure.BLUETOOTH_NO_ANSWER,
+            "The iPhone did not answer over Bluetooth${if (overModule) " through the car's module" else ""} " +
+                "within ${WirelessStartupPolicy.BLUETOOTH_LINK_READY_MILLIS / 1_000} s",
+        )
+    }
+
+    /**
+     * Open Headunit: the car's address on the module route, as iAP2 identification and AirPlay's
+     * bluetoothIDs need it ("AA:BB:CC:DD:EE:FF"; daemons write it without colons). The iPhone knows
+     * the car only by the module's address, so without a usable one the module did not answer
+     * (another app may hold the daemon's one client) and the attempt ends here, before the Wi-Fi is
+     * changed, instead of publishing the Android adapter's address.
+     */
+    private fun carModuleBluetoothMac(route: com.shilapi.xcertplay.OpenHeadunitFlags.ModuleRoute): String {
+        val reported = try {
+            route.localAddress { debugLog("module: $it") }
+        } catch (error: Exception) {
+            debugLog("module address lookup failed", error)
+            null
+        }
+        val address = com.shilapi.xcertplay.OpenHeadunitFlags.canonicalBluetoothAddress(reported)
+        if (address == null) {
+            debugLog("wireless Bluetooth: the car's module gave no usable address (reported ${reported ?: "none"})")
+            throw WirelessStartupException(WirelessStartupFailure.CAR_BLUETOOTH_NO_ANSWER,
+                WirelessStartupPolicy.CAR_BLUETOOTH_NO_ANSWER_MESSAGE)
+        }
+        return address
     }
 
     private fun connectBluetoothSocket(socket: BluetoothSocket, address: String) {

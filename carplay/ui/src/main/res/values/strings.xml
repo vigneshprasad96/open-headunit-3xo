@@ -990,6 +990,12 @@
     <string name="connection_help_bluetooth_unusable">This head unit cannot send Bluetooth data to the iPhone. Wireless CarPlay cannot work here. Use a USB data cable.</string>
     <string name="connection_help_wifi_direct_beside_hotspot">Turn the car hotspot off and retry, or choose Built-in car hotspot in Connection setup and save its name and password.</string>
     <string name="wifi_direct_refused_beside_hotspot">The car hotspot is on, and Wi-Fi Direct cannot start beside it</string>
+    <!-- Open Headunit: wireless CarPlay's Bluetooth start (WirelessStartupFailure.BLUETOOTH_NO_ANSWER, CAR_BLUETOOTH_NO_ANSWER). -->
+    <string name="bluetooth_no_answer">The iPhone did not answer over Bluetooth</string>
+    <string name="car_bluetooth_no_answer">The car\'s Bluetooth did not answer. Another app may be using it.</string>
+    <string name="connection_help_bluetooth_no_answer">Keep the iPhone unlocked and near the car with Bluetooth on, then retry. If it still does not answer, pair it again in Settings › Apple CarPlay › iPhone › Pair a new iPhone. Settings › Apple CarPlay › Check this head unit says what is missing.</string>
+    <string name="connection_help_bluetooth_no_answer_module">Keep the iPhone unlocked and near the car, connected to the car\'s Bluetooth as for calls, then retry. Settings › Apple CarPlay › Check this head unit shows whether CarPlay can start through the car\'s Bluetooth module.</string>
+    <string name="connection_help_car_bluetooth_no_answer">The car\'s Bluetooth module answers one app at a time, and another one may be using it, such as Android Auto when it connects through the head unit\'s Bluetooth module. Retry in a moment. Settings › Apple CarPlay › Check this head unit shows whether apps can reach the module on this unit.</string>
     <string name="chosen_iphone_not_paired">The iPhone chosen in DiPlay is no longer paired with the car</string>
     <string name="connection_help_chosen_iphone_not_paired">Pair the iPhone with the car\'s Bluetooth again, or return to DiPlay and tap Choose iPhone to pick another one. Then retry.</string>
     <string name="connection_help_choose_iphone">Several devices are paired with the car. Return to DiPlay, tap Choose iPhone and pick yours, then retry.</string>

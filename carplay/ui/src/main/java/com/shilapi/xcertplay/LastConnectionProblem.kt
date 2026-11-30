@@ -27,6 +27,9 @@ internal sealed interface ConnectionProblem {
             WirelessStartupFailure.FIRST_TCP_TIMEOUT -> R.string.first_tcp_timeout
             WirelessStartupFailure.WIFI_DIRECT_BESIDE_HOTSPOT -> R.string.wifi_direct_refused_beside_hotspot
             WirelessStartupFailure.BLUETOOTH_UNUSABLE -> R.string.connection_help_bluetooth_unusable
+            // Open Headunit: wireless CarPlay's Bluetooth start.
+            WirelessStartupFailure.BLUETOOTH_NO_ANSWER -> R.string.bluetooth_no_answer
+            WirelessStartupFailure.CAR_BLUETOOTH_NO_ANSWER -> R.string.car_bluetooth_no_answer
         }
         is UsbNotListed -> if (otherDevice) R.string.car_sees_usb_device_not_iphone else R.string.car_sees_no_usb_device
     }

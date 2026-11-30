@@ -5381,6 +5381,7 @@ open class CarPlayHostActivity : ComponentActivity() {
                         installIphoneCornerMask(session, pending.second.first, pending.second.second)
                     } else clearIphoneCornerMask()
                     CarPlayBackgroundSession.active = true
+                    OpenHeadunitBridge.projectionChanged(true) // Open Headunit: the iPhone projects
                     LastConnectionProblem.clear(this@CarPlayHostActivity)
                     showConnectionHelp(null)
                     callPopupSessionReady = true
@@ -5431,6 +5432,7 @@ open class CarPlayHostActivity : ComponentActivity() {
                     clusterSurface?.let { sink?.clearSurface(SCREEN_TYPE_ALT, it) }
                     clearIphoneCornerMask()
                     CarPlayBackgroundSession.active = false
+                    OpenHeadunitBridge.projectionChanged(false) // Open Headunit: the picture session ended
                     callPopupSessionReady = false
                     updateCallPopupGuard()
                     if (menuOpen) {
@@ -6796,6 +6798,8 @@ open class CarPlayHostActivity : ComponentActivity() {
         // "Getting CarPlay ready…" or "Retrying…" in their place said DiPlay was still connecting (#809).
         message == getString(R.string.hotspot_network_not_ready) || message == getString(R.string.first_tcp_timeout) ||
             message == getString(R.string.wifi_direct_refused_beside_hotspot) ||
+            // Open Headunit: wireless CarPlay's Bluetooth start failures.
+            message == getString(R.string.bluetooth_no_answer) || message == getString(R.string.car_bluetooth_no_answer) ||
             message.endsWith(getString(R.string.wireless_startup_retries_exhausted)) -> message
         ConnectionFailureCause.entries.any { message == getString(ConnectionFailureGuidance.stage(it)) } -> message
         message == getString(R.string.car_sees_no_usb_device) || message == getString(R.string.car_sees_usb_device_not_iphone) -> message
@@ -6953,6 +6957,9 @@ open class CarPlayHostActivity : ComponentActivity() {
             WirelessStartupFailure.HOTSPOT_NOT_READY -> res.getString(R.string.hotspot_network_not_ready)
             WirelessStartupFailure.FIRST_TCP_TIMEOUT -> res.getString(R.string.first_tcp_timeout)
             WirelessStartupFailure.WIFI_DIRECT_BESIDE_HOTSPOT -> res.getString(R.string.wifi_direct_refused_beside_hotspot)
+            // Open Headunit: wireless CarPlay's Bluetooth start, in plain words (the cause is in the log).
+            WirelessStartupFailure.BLUETOOTH_NO_ANSWER -> res.getString(R.string.bluetooth_no_answer)
+            WirelessStartupFailure.CAR_BLUETOOTH_NO_ANSWER -> res.getString(R.string.car_bluetooth_no_answer)
             else -> res.getString(R.string.status_failed, message)
         }
     }
@@ -7124,6 +7131,7 @@ internal object CarPlayBackgroundSession {
         controller = null
         sink = null
         if (!keepOwner) { stopAction = null; owner = null }
+        if (active) OpenHeadunitBridge.projectionChanged(false) // Open Headunit: the picture ends with it
         active = false
         callPopupReady = false
         hotspotReady = null

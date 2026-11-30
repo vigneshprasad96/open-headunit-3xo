@@ -1,8 +1,9 @@
 package com.shilapi.xcertplay
 
 /**
- * Open Headunit addition, not part of upstream DiPlay: switches for DiPlay's engine diagnostics that
- * cost the head unit time and CPU while CarPlay starts.
+ * Open Headunit addition, not part of upstream DiPlay: the host's switches and hooks in DiPlay's
+ * engine (diagnostics that cost the head unit time and CPU while CarPlay starts, the car's own
+ * Bluetooth module for wireless CarPlay, the iPhone's Bluetooth handoff).
  */
 object OpenHeadunitFlags {
 
@@ -17,8 +18,10 @@ object OpenHeadunitFlags {
     /**
      * Wired or wireless CarPlay: the iPhone sent disableBluetooth, asking the car to drop its own
      * Bluetooth link with it so calls and audio go over CarPlay. DiPlay only acts on it for Android's
-     * Bluetooth (BYD's, and the wireless bootstrap link); the host drops the link on its own module.
-     * Called on an engine thread with the iPhone's Bluetooth address as sent (may be null).
+     * Bluetooth (BYD's, and the wireless bootstrap link); the host drops the link on its own module,
+     * except on the [moduleRoute], where that link carries CarPlay's Bluetooth itself. Called on an
+     * engine thread, during a live AirPlay session, with the iPhone's Bluetooth address as sent (may
+     * be null).
      */
     @Volatile var onBluetoothHandoff: ((deviceId: String?) -> Unit)? = null
 
@@ -47,7 +50,12 @@ object OpenHeadunitFlags {
     @Volatile var moduleRoute: ModuleRoute? = null
 
     interface ModuleRoute {
-        /** The module's own Bluetooth address, which the iPhone knows the car by; null when unknown. Blocking, briefly. */
+        /**
+         * The module's own Bluetooth address, which the iPhone knows the car by; null when unknown.
+         * Any common form ("00025BD350BC", "00:02:5b:d3:50:bc"): the engine canonicalizes it with
+         * [canonicalBluetoothAddress], and without a usable one the attempt ends before the Wi-Fi is
+         * changed. Blocking, briefly.
+         */
         fun localAddress(log: (String) -> Unit): String?
 
         /**
@@ -61,4 +69,18 @@ object OpenHeadunitFlags {
         val input: java.io.InputStream
         val output: java.io.OutputStream
     }
+
+    /**
+     * A Bluetooth address as iAP2 identification and AirPlay's bluetoothIDs need it,
+     * "AA:BB:CC:DD:EE:FF", from the ways daemons write it ("00025BD350BC", "00:02:5b:d3:50:bc",
+     * "00-02-5B-D3-50-BC"). Null when it is not twelve hex digits, or is no real device's address:
+     * all zeros, Android's placeholder 02:00:00:00:00:00, or the broadcast address.
+     */
+    fun canonicalBluetoothAddress(raw: String?): String? {
+        val hex = raw?.trim()?.replace(":", "")?.replace("-", "")?.uppercase(java.util.Locale.ROOT) ?: return null
+        if (hex.length != 12 || hex.any { it !in '0'..'9' && it !in 'A'..'F' }) return null
+        return hex.chunked(2).joinToString(":").takeUnless { it in NOT_DEVICE_ADDRESSES }
+    }
+
+    private val NOT_DEVICE_ADDRESSES = setOf("00:00:00:00:00:00", "02:00:00:00:00:00", "FF:FF:FF:FF:FF:FF")
 }

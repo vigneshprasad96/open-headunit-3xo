@@ -20,8 +20,19 @@ import com.shilapi.xcertplay.media.CarPlayNowPlaying
  */
 object OpenHeadunitBridge {
 
-    /** Told on the main thread when a CarPlay session starts (true) or ends (false). */
+    /**
+     * Told on the main thread when a CarPlay connection starts (true) or ends (false): as soon as the
+     * CarPlay screen's controller exists, before the iPhone projects, and again on every retry, also
+     * for attempts that never project.
+     */
     @Volatile var onSessionChanged: ((Boolean) -> Unit)? = null
+
+    /**
+     * Told on the main thread when the iPhone's picture session starts (true) or ends (false): CarPlay
+     * really projects. Follows DiPlay's own flag for it (CarPlayBackgroundSession.active); its end
+     * also comes when the connection ends while projecting. A replacement session can repeat true.
+     */
+    @Volatile var onProjectionChanged: ((Boolean) -> Unit)? = null
 
     /**
      * The host screen to show where DiPlay would open one of its own pages: "home" (Back, the car
@@ -52,6 +63,12 @@ object OpenHeadunitBridge {
 
     /** The CarPlay connection that exists (connecting or running) is wireless, not USB. */
     fun sessionWireless(): Boolean = controller()?.isWireless() == true
+
+    /**
+     * The wireless connection that exists started its Bluetooth through the car's own module
+     * (OpenHeadunitFlags.moduleRoute): the module's link with the iPhone carries it.
+     */
+    fun sessionOverCarModule(): Boolean = controller()?.bluetoothOverCarModule() == true
 
     /** Lines the host adds to the CarPlay report (its wireless check); called off the main thread. */
     @Volatile var extraReport: ((Context) -> String)? = null
@@ -156,6 +173,12 @@ object OpenHeadunitBridge {
 
     internal fun sessionChanged(active: Boolean) {
         val listener = onSessionChanged ?: return
+        android.os.Handler(android.os.Looper.getMainLooper()).post { listener(active) }
+    }
+
+    /** Posted like [sessionChanged], so the host sees both in the order they happened. */
+    internal fun projectionChanged(active: Boolean) {
+        val listener = onProjectionChanged ?: return
         android.os.Handler(android.os.Looper.getMainLooper()).post { listener(active) }
     }
 }

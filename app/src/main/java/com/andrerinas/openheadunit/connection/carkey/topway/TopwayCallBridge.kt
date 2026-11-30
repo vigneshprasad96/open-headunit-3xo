@@ -94,12 +94,26 @@ class TopwayCallBridge(context: Context) {
 
     private var registered = false
     private var sessionActive = false
-    /** Apple CarPlay runs (wired). Kept apart from Android Auto's [sessionActive]. */
+    /** Apple CarPlay runs (wired, or wireless while the iPhone projects). Kept apart from Android Auto's [sessionActive]. */
     private var carPlayActive = false
     /** Bluetooth music was released for CarPlay and must be claimed back when it ends. */
     private var releasedForCarPlay = false
-    /** The module's phone link was dropped because the iPhone asked (disableBluetooth). */
+    /**
+     * The module's phone link was dropped because the iPhone asked (disableBluetooth), and the phone
+     * is to be brought back once CarPlay is over. Kept across sessions until the phone is back.
+     */
     private var droppedForCarPlay = false
+    /**
+     * The running CarPlay session dropped the link itself: only then is a phone that links again
+     * during it dropped again. Reset when a session starts and ends, so an earlier session's drop
+     * never drops the phone in a new one.
+     */
+    private var droppedThisSession = false
+    /**
+     * The running CarPlay session started its Bluetooth through the module (wireless, the car's
+     * module route): the module's link with the iPhone carries it, so it is never dropped.
+     */
+    private var keepModuleLink = false
     /** Drops in this CarPlay session, so a phone that keeps coming back is not fought forever. */
     private var carPlayDrops = 0
     private var homeAttachCount = 0
@@ -177,11 +191,18 @@ class TopwayCallBridge(context: Context) {
      * the iPhone's audio itself. When it ends, the car's audio goes back to Bluetooth music, or,
      * when the link was dropped for CarPlay, as soon as the phone reconnects to the module. Without
      * that the phone's music stayed silent until com.tw.bt's music page was opened.
+     *
+     * [keepModuleLink]: the session's Bluetooth runs through the module (wireless CarPlay over the
+     * car's module route), so the module's link with the iPhone is never dropped during it.
      */
-    fun onCarPlayChanged(active: Boolean) {
+    fun onCarPlayChanged(active: Boolean, keepModuleLink: Boolean = false) {
         if (!isAvailable || active == carPlayActive) return
         carPlayActive = active
+        // Each session decides its own drops: an earlier session's drop never drops the phone again.
+        droppedThisSession = false
+        this.keepModuleLink = active && keepModuleLink
         if (active) {
+            if (keepModuleLink) AppLog.i("TopwayCallBridge: CarPlay runs over the module's link with the phone; it stays up")
             carPlayDrops = 0
             main.removeCallbacks(reconnect)
             ensureRegistered()
@@ -277,10 +298,16 @@ class TopwayCallBridge(context: Context) {
      * CarPlay, wired or wireless: the iPhone sent disableBluetooth, asking the car to drop its
      * Bluetooth link with it, so calls and audio go over CarPlay. Kept, the iPhone sends a call's audio to the module's
      * hands-free link instead, and the module plays it through TopWay's phone path, which is silent
-     * while the CarPlay screen is in front: the caller could not be heard. Main thread.
+     * while the CarPlay screen is in front: the caller could not be heard. Never when the session's
+     * Bluetooth runs through the module ([onCarPlayChanged] keepModuleLink). Main thread.
      */
     fun dropLinkForCarPlay(deviceId: String?) {
         if (!isAvailable || !carPlayActive) return
+        if (keepModuleLink) {
+            AppLog.i("TopwayCallBridge: CarPlay asked to drop Bluetooth (device=$deviceId); kept: this session's " +
+                "Bluetooth runs through the module")
+            return
+        }
         if (!moduleConnected) {
             AppLog.i("TopwayCallBridge: CarPlay asked to drop Bluetooth (device=$deviceId); the module has no phone")
             return
@@ -291,6 +318,7 @@ class TopwayCallBridge(context: Context) {
         }
         carPlayDrops++
         droppedForCarPlay = true
+        droppedThisSession = true
         if (phoneAddress == null) moduleAddressOf(deviceId)?.let { rememberPhone(it) }
         prefs.edit().putBoolean(KEY_RECONNECT_PENDING, true).apply()
         AppLog.i("TopwayCallBridge: CarPlay asked to drop Bluetooth (device=$deviceId); disconnecting the module's phone")
@@ -454,10 +482,17 @@ class TopwayCallBridge(context: Context) {
                 "car when the phone is paired in the car's own Bluetooth app")
         }
         if (connected && carPlayActive) {
-            if (droppedForCarPlay) {
+            if (droppedThisSession) {
                 // The module or the phone linked again while CarPlay runs: CarPlay carries the calls.
                 if (becameConnected) dropLinkForCarPlay("reconnected")
             } else {
+                if (droppedForCarPlay) {
+                    // Back on the module, and this session has not dropped it: an earlier drop is over.
+                    droppedForCarPlay = false
+                    main.removeCallbacks(reconnect)
+                    prefs.edit().putBoolean(KEY_RECONNECT_PENDING, false).apply()
+                    AppLog.i("TopwayCallBridge: the phone dropped for an earlier CarPlay session is back on the module")
+                }
                 releaseMusicForCarPlay()
             }
         }

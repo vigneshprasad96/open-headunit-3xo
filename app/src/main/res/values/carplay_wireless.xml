@@ -32,7 +32,7 @@
 
     <string name="cpw_check">Check this head unit</string>
     <string name="cpw_check_desc">Tests which Bluetooth reaches the iPhone (the head unit\'s own or the car\'s) and the Wi-Fi for wireless CarPlay, and says what is missing.</string>
-    <string name="cpw_check_running">Checking Bluetooth, the iPhone and Wi-Fi. With the iPhone near, unlocked and its Bluetooth on, this takes up to a minute…</string>
+    <string name="cpw_check_running">Checking Bluetooth, the iPhone and Wi-Fi. Keep the iPhone near, unlocked and on the car\'s Bluetooth. This takes up to two minutes; when it asks, tap your car in the iPhone\'s CarPlay settings…</string>
     <string name="cpw_check_close">Close</string>
     <string name="cpw_check_crashed">The check stopped: %1$s</string>
 
@@ -105,7 +105,7 @@
     <string name="cpw_route">Bluetooth for CarPlay</string>
     <string name="cpw_route_android">Head unit\'s own Bluetooth (pair the iPhone from here)</string>
     <string name="cpw_route_module">Car\'s Bluetooth (experimental)</string>
-    <string name="cpw_route_module_info">CarPlay starts through the car\'s own Bluetooth, the one your iPhone uses for calls. Most head units like this one cannot do that: run Check this head unit before choosing it.</string>
+    <string name="cpw_route_module_info">CarPlay starts through the car\'s own Bluetooth, the one your iPhone uses for calls. On this head unit the iPhone starts it: on the iPhone open Settings › General › CarPlay and tap your car (under Other Cars the first time). Experimental: run Check this head unit first.</string>
 
     <string name="cpw_pair_title">Pair an iPhone</string>
     <string name="cpw_pair_own_name">This head unit\'s own Bluetooth is called “%1$s”.</string>

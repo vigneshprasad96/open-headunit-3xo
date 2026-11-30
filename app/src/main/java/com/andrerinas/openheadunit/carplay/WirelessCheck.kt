@@ -108,7 +108,10 @@ object WirelessCheck {
     /** As DiPlay: the iAP2 marker again every second until the iPhone answers. */
     private const val MARKER_RESEND_MS = 1_000L
     /** The whole check stays within about a minute. */
-    private const val TOTAL_BUDGET_MS = 58_000L
+    private const val TOTAL_BUDGET_MS = 130_000L
+
+    /** How long the check waits for the driver to tap the car in the iPhone's CarPlay settings. */
+    private const val CALL_IN_WAIT_MS = 45_000L
     private const val PREFS = "carplay_wireless_check"
     private const val KEY_LAST = "last_result"
     private const val KEY_LAST_JOURNAL = "last_module_journal"
@@ -210,6 +213,14 @@ object WirelessCheck {
                 }
             }
         }
+        // The channel the iPhone calls when the driver taps the car in its CarPlay settings.
+        val listenable = if (adapter != null && bluetoothOn) CarBluetoothProbe.listenOptions(adapter) else emptyList()
+        if (listenable.isNotEmpty()) {
+            val text = listenable.joinToString("; ") { (what, error) -> "$what: ${error ?: "yes"}" }
+            AppLog.i("CarPlay wireless check: listening for the iPhone: $text")
+            add(if (listenable.any { it.first.startsWith("CarPlay") && it.second == null }) Level.OK else Level.INFO,
+                R.string.cpw_check_call_in_listen, text)
+        }
 
         // --- The iPhone ---------------------------------------------------------------------------
         val chosen = CarPlayWireless.chosenIphone(c)
@@ -248,10 +259,9 @@ object WirelessCheck {
                         // still pass bytes on, so CarPlay's start is tried anyway (as DiPlay's engine
                         // does: an instant link that delivers bytes counts as real). Found in the car:
                         // "connects in 27 ms", with the iPhone listed as paired on the Android side.
-                        val facade = iap2Exchange(chosen, FACADE_WAIT_MS)
-                        AppLog.i("CarPlay wireless check: instant link; iAP2 through it: connect ${facade.connected} in " +
-                            "${facade.connectMillis} ms, marker answer ${facade.echoMillis?.let { "in $it ms" } ?: "none"}, " +
-                            "received ${facade.replyBytes} bytes [${facade.reply ?: "-"}] ${facade.error?.let(::describe) ?: ""}")
+                        // Hang-proof (2.1.3's blocking read here never returned on this unit).
+                        val facade = CarBluetoothProbe.dial(chosen, FACADE_WAIT_MS)
+                        AppLog.i("CarPlay wireless check: instant link; CarPlay's start through it: ${facade.summary()}")
                         if (facade.connected && facade.echoMillis != null) {
                             android = Answer.WORKS
                             add(Level.OK, R.string.cpw_check_link, c.getString(R.string.cpw_check_link_facade_ok, facade.echoMillis))
@@ -259,7 +269,7 @@ object WirelessCheck {
                             android = Answer.NO
                             add(Level.FAIL, R.string.cpw_check_link, c.getString(R.string.cpw_check_link_unreal, control.millis) + " " +
                                 c.getString(R.string.cpw_check_link_facade_none, FACADE_WAIT_MS / 1000,
-                                    facade.replyBytes, facade.reply ?: "-"))
+                                    facade.bytes, facade.firstHex ?: "-") + " (${facade.summary()})")
                         }
                     }
                     else -> {
@@ -299,6 +309,30 @@ object WirelessCheck {
             }
         }
 
+        // --- The iPhone calling the car (Settings > General > CarPlay > the car) -----------------------
+        // Found in the car: the iPhone lists the car's Bluetooth under Other Cars, so the module
+        // announces CarPlay. If an app can listen on CarPlay's channel, the driver taps the car on the
+        // iPhone now and the check sees whether that call reaches this app and answers iAP2.
+        group = Group.MODULE
+        val canListen = listenable.any { it.first.startsWith("CarPlay") && it.second == null }
+        if (talkToIphone && adapter != null && canListen && !sessionOpen()) {
+            IphoneCallIn.disarm() // the check listens itself meanwhile
+            val car = CarPlayWireless.carBluetoothName ?: c.getString(R.string.cpw_check_call_in_your_car)
+            progress(R.string.cpw_check_step_call_in, car, CALL_IN_WAIT_MS / 1000)
+            val call = CarBluetoothProbe.await(adapter, CALL_IN_WAIT_MS)
+            AppLog.i("CarPlay wireless check: the iPhone calling in: ${call?.summary() ?: "cannot listen"}")
+            when {
+                call == null -> Unit
+                call.connected && call.echoMillis != null -> {
+                    module = Answer.WORKS
+                    add(Level.OK, R.string.cpw_check_call_in, c.getString(R.string.cpw_check_call_in_ok, call.echoMillis))
+                }
+                call.connected -> add(Level.FAIL, R.string.cpw_check_call_in, c.getString(R.string.cpw_check_call_in_silent, call.summary()))
+                else -> add(Level.WARN, R.string.cpw_check_call_in, c.getString(R.string.cpw_check_call_in_none, car, call.summary()))
+            }
+            CarPlayWireless.applyRoute(c) // listen again if that route is chosen
+        }
+
         // --- The car's own Bluetooth module (the other route) ---------------------------------------
         group = Group.MODULE
         val facts = knownFacts ?: ModuleFacts.collect(c)
@@ -307,7 +341,7 @@ object WirelessCheck {
             !talkToIphone -> when (facts.daemonListening) {
                 true -> add(Level.INFO, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_module_reachable))
                 false -> {
-                    module = Answer.NO
+                    if (module != Answer.WORKS) module = Answer.NO
                     add(Level.FAIL, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_module_unreachable, facts.summary()))
                 }
                 null -> add(Level.INFO, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_module_not_tested, facts.summary()))
@@ -322,7 +356,7 @@ object WirelessCheck {
                 val details = outcome.tried.joinToString("; ") { it.summary() }
                 when (outcome.kind) {
                     ModuleProbeOutcome.Kind.NOT_LISTENING -> {
-                        module = Answer.NO
+                        if (module != Answer.WORKS) module = Answer.NO
                         add(Level.FAIL, R.string.cpw_check_module_route,
                             c.getString(R.string.cpw_check_module_unreachable, facts.summary(listening = false)))
                     }
@@ -337,7 +371,7 @@ object WirelessCheck {
                     ModuleProbeOutcome.Kind.NO_PHONE ->
                         add(Level.WARN, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_module_no_phone, details))
                     ModuleProbeOutcome.Kind.NO_CARPLAY -> {
-                        module = Answer.NO
+                        if (module != Answer.WORKS) module = Answer.NO
                         add(Level.FAIL, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_module_no_carplay, phone, details))
                     }
                     ModuleProbeOutcome.Kind.CARPLAY_OK -> {
@@ -407,7 +441,7 @@ object WirelessCheck {
         val unit = runCatching { UnitFacts.collect() }.getOrNull()
         if (unit != null) {
             AppLog.i("CarPlay wireless check: unit facts: ${unit.summary()}")
-            add(Level.INFO, R.string.cpw_check_unit, unit.summary())
+            add(Level.INFO, R.string.cpw_check_unit, unit.summary() + "; car address: " + UnitFacts.addressSummary(c))
         }
 
         // --- Verdict --------------------------------------------------------------------------------

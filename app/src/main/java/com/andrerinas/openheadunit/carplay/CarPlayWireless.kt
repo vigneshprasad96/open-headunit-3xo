@@ -72,7 +72,11 @@ object CarPlayWireless {
     /** Tells the CarPlay stack which Bluetooth to start over; read when a wireless session starts. */
     fun applyRoute(context: Context) {
         val module = CarPlaySettings.wireless(context) && route(context) == Route.CAR_MODULE
-        com.shilapi.xcertplay.OpenHeadunitFlags.moduleRoute = if (module) ModuleCarPlayRoute else null
+        // The car's Bluetooth: through the module's daemon where the unit has one, else by the iPhone
+        // calling the car's CarPlay channel (this unit: the iPhone lists the car under Other Cars).
+        CarBluetoothRoute.context = context.applicationContext
+        com.shilapi.xcertplay.OpenHeadunitFlags.moduleRoute = if (module) CarBluetoothRoute else null
+        if (module) IphoneCallIn.arm(context) else IphoneCallIn.disarm()
         AppLog.i("CarPlay wireless: Bluetooth route ${if (module) "car's module (experimental)" else "Android Bluetooth"}")
     }
 
@@ -196,6 +200,30 @@ object CarPlayWireless {
     /** The address of the phone on the car's Bluetooth now, as TopWay last reported it; null if none or unknown. */
     fun carBluetoothPhone(): String? = moduleLinkedAddress?.takeIf { moduleLinked }
 
+    /** The car's Bluetooth name as the iPhone sees it ("Mahindra"), from TopWay's link broadcast; null until one came. */
+    @Volatile var carBluetoothName: String? = null
+        private set
+
+    /**
+     * The iPhone called the car's CarPlay channel ([IphoneCallIn]): start wireless CarPlay, unless a
+     * CarPlay screen is already waiting for that call, the iPhone is on USB, or Android Auto runs.
+     * The driver asked for it on the iPhone, so the automatic-start limits do not apply.
+     */
+    fun startFromCallIn(context: Context) {
+        val why = when {
+            OpenHeadunitBridge.screenOpen() || OpenHeadunitBridge.sessionActive() -> "CarPlay is already open (it takes the call)"
+            CarPlayLauncher.attachedIphone(context) != null -> "an iPhone is plugged in (USB)"
+            androidAutoRunning(context) -> "Android Auto is running"
+            else -> null
+        }
+        if (why != null) {
+            AppLog.i("CarPlay call-in: not starting a new CarPlay screen: $why")
+            return
+        }
+        lastStartAt = SystemClock.elapsedRealtime()
+        CarPlayLauncher.openWireless(context, "the iPhone called in over the car's Bluetooth")
+    }
+
     /**
      * TopWay's Bluetooth app says a phone connected to the car's module (its broadcast names the
      * module, not the phone, so the phone is known by address only). It also answers every link
@@ -218,6 +246,7 @@ object CarPlayWireless {
             }
             if (action != bt.LINK_CONNECTED) return
             val address = intent.getStringExtra(bt.EXTRA_BT_ADDRESS)
+            intent.getStringExtra(bt.EXTRA_BT_NAME)?.takeIf { it.isNotBlank() }?.let { carBluetoothName = it }
             val news = !moduleLinked || !sameAddress(address, moduleLinkedAddress)
             moduleLinked = true
             moduleLinkedAddress = address

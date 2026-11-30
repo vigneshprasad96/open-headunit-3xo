@@ -69,4 +69,25 @@ object UnitFacts {
     )
 
     private fun prop(key: String): String = runCatching { SystemProperties.get(key, "") }.getOrNull()?.trim().orEmpty()
+
+    /**
+     * Where this unit may say the car's own Bluetooth address, which wireless CarPlay must name to the
+     * iPhone (it is the device the iPhone is paired with): the ZLink-type module property, Android's
+     * stored address, and the adapter (a placeholder for apps on recent Android). Raw values, for the
+     * check and the report.
+     */
+    fun addressCandidates(context: android.content.Context): List<Pair<String, String?>> = listOf(
+        "persist.zj.BTmac" to prop("persist.zj.BTmac").ifEmpty { null },
+        "settings bluetooth_address" to runCatching {
+            android.provider.Settings.Secure.getString(context.contentResolver, "bluetooth_address")
+        }.getOrNull(),
+        "adapter" to runCatching { CarPlayWireless.adapter(context)?.address }.getOrNull(),
+    )
+
+    /** The first candidate that is a real address (not a placeholder), canonical; null if none. */
+    fun carBluetoothAddress(context: android.content.Context): String? = addressCandidates(context)
+        .firstNotNullOfOrNull { com.shilapi.xcertplay.OpenHeadunitFlags.canonicalBluetoothAddress(it.second) }
+
+    fun addressSummary(context: android.content.Context): String =
+        addressCandidates(context).joinToString { (where, value) -> "$where=${value ?: "-"}" }
 }

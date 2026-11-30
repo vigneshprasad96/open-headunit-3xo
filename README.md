@@ -298,32 +298,37 @@ Calls and Bluetooth music can stay on the car's own Bluetooth.
 > **Experimental.** It could not be tried in the car before release: run **Check this head unit**
 > first and send its result (and a CarPlay report) with any problem.
 
-Wireless CarPlay starts over Bluetooth, then moves to Wi-Fi. The unit's Bluetooth for calls and
-music is a separate module that apps cannot use directly, so there are two ways to start it:
+Wireless CarPlay starts over Bluetooth, then moves to Wi-Fi. The head unit has **two Bluetooths**:
+the car's (TopWay's module, the name your iPhone uses for calls and music) and the head unit's own
+(Android's, a second name). Apps cannot use the car's one directly, so there are two ways to start:
 
 | Bluetooth for CarPlay | How it works | What you do |
 |---|---|---|
-| **Android Bluetooth** | The unit's own Android Bluetooth, if it has a working one. | Pair the iPhone with the unit's *Android* Bluetooth (the iPhone row offers it). This is a second pairing; the one in TopWay's Bluetooth app does not count. |
-| **Car's Bluetooth module** | The module's vendor service carries CarPlay's start, as TopWay's own CarPlay app does. | Nothing extra: the iPhone stays paired with the car's Bluetooth as for calls. |
+| **Head unit's own Bluetooth** (default) | CarPlay's start goes over the head unit's own Bluetooth. | Pair the iPhone with it once, **from the head unit**: the iPhone row, **Pair a new iPhone**. The iPhone never lists the head unit's own name in its Bluetooth screen; that is normal. Calls and music stay on the car's Bluetooth (the app switches them off on this second pairing). |
+| **Car's Bluetooth** (experimental) | The car's module carries CarPlay's start. On this unit the module sits behind TopWay's Bluetooth app, and apps most likely cannot reach it: the check says. | Nothing extra: the iPhone stays paired with the car's Bluetooth as for calls. |
 
 > Wireless CarPlay **adapters** (Carlinkit, Ottocast and similar) do **not** work with this app: they
 > need the unit's USB port to act as a device, which needs system access.
 
 ### Setting it up
 
-1. **Head Unit Settings → Apple CarPlay → Check this head unit**, with the iPhone near, unlocked and
-   its Bluetooth on. Allow what it asks. It says which Bluetooth way works (or why neither does),
-   whether the Wi-Fi has 5 GHz, and what is missing.
-2. Turn on **Wireless CarPlay** and pick **Bluetooth for CarPlay** as the check recommends.
-   - Android Bluetooth: tap **iPhone**, then **Pair a new iPhone**. On the iPhone open
-     **Settings → Bluetooth** and keep it open; tap the iPhone in the list and confirm the code on both.
-3. Leave **Wi-Fi for CarPlay** on **Wi-Fi Direct** (no hotspot to set up). If the check says the unit
+1. **Head Unit Settings → Apple CarPlay**: turn on **Wireless CarPlay** (leave **Bluetooth for
+   CarPlay** on **Head unit's own Bluetooth**).
+2. Tap **iPhone → Pair a new iPhone**. On the iPhone open **Settings → Bluetooth** and keep that
+   screen open and unlocked. When your iPhone appears on the head unit, tap it, tap **Pair** on the
+   iPhone and confirm the same code on both screens. Do not look for the head unit on the iPhone: it
+   does not list it.
+3. **Check this head unit**, with the iPhone near, unlocked and its Bluetooth on. Allow what it asks.
+   It says in one line whether CarPlay can start over the head unit's own Bluetooth, over the car's,
+   or neither (then only USB works), whether the Wi-Fi has 5 GHz, and what is missing.
+4. Leave **Wi-Fi for CarPlay** on **Wi-Fi Direct** (no hotspot to set up). If the check says the unit
    has no Wi-Fi Direct, choose **Car hotspot** and enter its name and password as set in Android's
    hotspot settings.
-4. Tap the CarPlay tile on the home screen. The first time, allow location and the other prompts, and
+5. Tap the CarPlay tile on the home screen. The first time, allow location and the other prompts, and
    tap **Use CarPlay** on the iPhone.
 
-From then on CarPlay starts by itself when the iPhone's Bluetooth connects (**Start by itself**).
+From then on CarPlay starts by itself when the iPhone connects to the car (**Start by itself**),
+except in the two minutes after a CarPlay session ended (tap the tile then).
 Plugging the iPhone in switches to USB; unplugging it goes back to wireless while it is still in the
 car. While CarPlay runs, the car's Bluetooth lets go of the iPhone so calls come through CarPlay, and
 takes it back afterwards.
@@ -362,6 +367,8 @@ original gamepad keymap. Tap it seven times again to hide them.
 | Home button opens the old TopWay launcher | **Head Unit Settings → More Features → Default Home App**, choose Open Headunit. |
 | Need logs for a bug report | Unlock developer settings (tap Version seven times), then use log capture and **Export Logs** in the **Debug** section. |
 | Wireless CarPlay does not start | Run **Settings → Apple CarPlay → Check this head unit** with the iPhone near and unlocked, and follow the rows marked ! or ✕. Then save a CarPlay report (same tab) for a bug report. |
+| The head unit's own Bluetooth name does not show on the iPhone | Normal: iPhones list car kits and headphones, not a head unit's Android Bluetooth. Pair from the head unit instead: **Settings → Apple CarPlay → iPhone → Pair a new iPhone**, with the iPhone's **Settings → Bluetooth** screen open. |
+| iPhone connected to the car's Bluetooth, but no wireless CarPlay | The car's Bluetooth is for calls and music. With **Head unit's own Bluetooth** chosen, CarPlay also needs the one-time pairing above. |
 | Android Auto or CarPlay music only from the front speakers | TopWay plays the navigation app's sound on the front speakers. In Android **Settings**, choose another navigation app (usually under Car settings or Navigation). The **Speakers** button on the Sound screen explains it and opens Settings. |
 | CarPlay has no sound after turning on "Music at the unit's sample rate" | Turn it off again (Settings → Apple CarPlay → Sound and calls) and send a CarPlay report. |
 

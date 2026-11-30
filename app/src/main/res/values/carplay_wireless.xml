@@ -2,12 +2,12 @@
 <!-- Wireless Apple CarPlay: the CarPlay tab's wireless rows, the iPhone pairing dialog and the head-unit check. -->
 <resources>
     <string name="cpw_wireless">Wireless CarPlay</string>
-    <string name="cpw_wireless_desc">Connect the iPhone without a cable, over the unit\'s Android Bluetooth and Wi-Fi. A plugged-in iPhone still uses USB.</string>
-    <string name="cpw_how_to_connect_value">Wireless: get in with the iPhone\'s Bluetooth and Wi-Fi on; CarPlay starts by itself, or tap the CarPlay tile. The first time, allow the permissions it asks for and tap Use CarPlay on the iPhone. Plugging in the cable switches to USB.</string>
-    <string name="cpw_choose_iphone_first">Choose the iPhone for wireless CarPlay in Settings › Apple CarPlay</string>
+    <string name="cpw_wireless_desc">Connect the iPhone without a cable. CarPlay starts over the head unit\'s own Bluetooth, then runs over Wi-Fi. Calls and music stay on the car\'s Bluetooth. A plugged-in iPhone still uses USB.</string>
+    <string name="cpw_how_to_connect_value">Wireless: pair the iPhone once from Settings › Apple CarPlay › iPhone. Then CarPlay starts by itself when you get in with the iPhone\'s Bluetooth and Wi-Fi on, or tap the CarPlay tile. The first time, allow what it asks and tap Use CarPlay on the iPhone. Plugging in the cable switches to USB.</string>
+    <string name="cpw_choose_iphone_first">Pair the iPhone with the head unit first: Settings › Apple CarPlay › iPhone</string>
 
     <string name="cpw_iphone">iPhone</string>
-    <string name="cpw_iphone_none">Not chosen: tap to pair or choose</string>
+    <string name="cpw_iphone_none">Not paired yet: tap to pair it from here</string>
     <string name="cpw_iphone_unpaired">%1$s (no longer paired: tap to pair again)</string>
 
     <string name="cpw_wifi">Wi-Fi for CarPlay</string>
@@ -27,7 +27,7 @@
     <string name="cpw_save">Save</string>
 
     <string name="cpw_auto_start">Start by itself</string>
-    <string name="cpw_auto_start_desc">CarPlay opens when the iPhone\'s Bluetooth connects to the unit, as when you start the car.</string>
+    <string name="cpw_auto_start_desc">CarPlay opens by itself when your iPhone connects to the car, as when you get in.</string>
     <string name="cpw_music_buffer">Music buffer (wireless)</string>
 
     <string name="cpw_check">Check this head unit</string>
@@ -103,16 +103,17 @@
     <string name="cpw_check_module_no_link">Mode %1$d: the module did not link the iPhone. Keep it connected to the car\'s Bluetooth (as for calls) and unlocked. Frames: %2$s</string>
 
     <string name="cpw_route">Bluetooth for CarPlay</string>
-    <string name="cpw_route_android">Android Bluetooth (pair the iPhone with this unit)</string>
-    <string name="cpw_route_module">Car\'s Bluetooth module (experimental)</string>
-    <string name="cpw_route_module_info">CarPlay starts through the car\'s own Bluetooth, with the iPhone paired as for calls. No extra pairing. Experimental: run Check this head unit first.</string>
+    <string name="cpw_route_android">Head unit\'s own Bluetooth (pair the iPhone from here)</string>
+    <string name="cpw_route_module">Car\'s Bluetooth (experimental)</string>
+    <string name="cpw_route_module_info">CarPlay starts through the car\'s own Bluetooth, the one your iPhone uses for calls. Most head units like this one cannot do that: run Check this head unit before choosing it.</string>
 
     <string name="cpw_pair_title">Pair an iPhone</string>
+    <string name="cpw_pair_own_name">This head unit\'s own Bluetooth is called “%1$s”.</string>
     <string name="cpw_pair_new">Pair a new iPhone…</string>
-    <string name="cpw_pair_instructions">On the iPhone, open Settings › Bluetooth and keep that screen open. When the iPhone appears below, tap it and confirm the same code on both screens.</string>
+    <string name="cpw_pair_instructions">Your iPhone will not show this head unit in its Bluetooth list. That is normal: pair from here. 1. On the iPhone, open Settings › Bluetooth and keep that screen open. 2. When your iPhone appears below, tap it. 3. Tap Pair on the iPhone and confirm the same code on both screens. Calls and music stay on the car\'s Bluetooth.</string>
     <string name="cpw_pair_searching">Searching…</string>
     <string name="cpw_pair_search_failed">Could not search. Check that Bluetooth is on, then tap Search again.</string>
-    <string name="cpw_pair_none_found">No device found. Keep the iPhone\'s Bluetooth screen open and tap Search again.</string>
+    <string name="cpw_pair_none_found">Your iPhone was not found. Keep its Settings › Bluetooth screen open and the iPhone unlocked, then tap Search again.</string>
     <string name="cpw_pair_tap_iphone">Tap your iPhone.</string>
     <string name="cpw_pair_pairing">Pairing with %1$s… confirm the code on the iPhone and on this screen.</string>
     <string name="cpw_pair_failed">Pairing with %1$s did not finish. Tap it to try again.</string>
@@ -121,7 +122,7 @@
     <string name="cpw_pair_search_again">Search again</string>
     <string name="cpw_pair_bt_settings">Bluetooth settings</string>
     <string name="cpw_pair_no_bt_settings">This unit has no Android Bluetooth settings screen</string>
-    <string name="cpw_pair_no_bluetooth">Android has no Bluetooth on this unit. Choose the car\'s Bluetooth module in Bluetooth for CarPlay instead.</string>
+    <string name="cpw_pair_no_bluetooth">This head unit has no Bluetooth of its own that apps can use, so wireless CarPlay cannot start here. CarPlay over USB still works.</string>
     <string name="cpw_pair_allow_permission">Allow the permission, then tap again</string>
     <string name="cpw_pair_turning_on">Turning Bluetooth on…</string>
 
@@ -129,4 +130,11 @@
     <string name="cpa_match_rate">Music at the unit\'s sample rate (44.1 kHz)</string>
     <string name="cpa_match_rate_desc">This unit\'s audio runs at 44.1 kHz and CarPlay sends 48 kHz, so Android converts every song on its way to the speakers. On: CarPlay sends 44.1 kHz, the rate most music is made at. Turn it off if CarPlay has no sound.</string>
     <string name="cpa_rate_48">This unit\'s audio runs at 48 kHz, the rate CarPlay and Android Auto send: music reaches the car\'s sound processor unconverted.</string>
+
+    <!-- CarPlay screen texts about pairing, re-worded for this unit: the iPhone pairs with the head unit's own
+         Bluetooth from Open Headunit, not with the car's. They replace the CarPlay library's (carplay-strings.js skips them). -->
+    <string name="on_your_iphone_open_settings_bluetooth_and_pair_with_the_c">Pair the iPhone with the head unit\'s own Bluetooth: in Open Headunit open Settings › Apple CarPlay › iPhone › Pair a new iPhone. The iPhone does not list the head unit by itself. Then come back and tap Connect phone.</string>
+    <string name="chosen_iphone_not_paired">The iPhone chosen for wireless CarPlay is not paired with the head unit\'s own Bluetooth</string>
+    <string name="connection_help_chosen_iphone_not_paired">Your iPhone does not list the head unit by itself. In Open Headunit open Settings › Apple CarPlay › iPhone › Pair a new iPhone, keep the iPhone\'s Settings › Bluetooth screen open, tap your iPhone and confirm the code on both screens. Pairing in the car\'s Bluetooth app is not enough. Then retry.</string>
+    <string name="keep_bluetooth_and_wi_fi_on_your_iphone_pair_with_the_car">Keep Bluetooth and Wi-Fi on. Pair the iPhone with the head unit\'s own Bluetooth in Open Headunit (Settings › Apple CarPlay › iPhone), then select it here. Allow Nearby devices when asked.</string>
 </resources>

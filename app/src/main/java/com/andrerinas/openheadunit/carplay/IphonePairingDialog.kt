@@ -35,9 +35,14 @@ import com.shilapi.xcertplay.CarPlaySettings
  * starts over Android's Bluetooth, so the iPhone needs a second pairing, with Android.
  *
  * [choose] lists what Android has paired (iPhones first) and offers to pair a new one. [pair]
- * searches from the unit's side, so it does not matter whether the iPhone lists the unit: the
- * driver opens Settings > Bluetooth on the iPhone (which makes it visible), taps it here, and
- * confirms the code on both screens. The Android Bluetooth settings are one button away as well.
+ * searches from the unit's side, because the iPhone does not list the unit: iOS shows car kits,
+ * headphones and keyboards in Settings > Bluetooth, not an Android device like this unit's own
+ * Bluetooth (a car test confirmed it: the unit's name never appeared on the iPhone). The driver
+ * opens Settings > Bluetooth on the iPhone (which makes the iPhone visible), taps it here, and
+ * confirms the code on both screens. The dialog names the unit's own Bluetooth so the driver can
+ * tell it from the car's, and makes it visible meanwhile where Android allows, so a pairing
+ * started from the iPhone is taken too. Once chosen, the iPhone's calls and music are kept on the
+ * car's Bluetooth ([AndroidSideProfiles]). The Android Bluetooth settings are one button away.
  */
 @SuppressLint("MissingPermission")
 class IphonePairingDialog(private val activity: Activity, private val onChosen: () -> Unit) {
@@ -98,8 +103,12 @@ class IphonePairingDialog(private val activity: Activity, private val onChosen: 
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad / 2, pad, 0)
         }
+        val ownName = runCatching { a.name }.getOrNull()?.takeIf { it.isNotBlank() }
         root.addView(TextView(activity).apply {
-            setText(R.string.cpw_pair_instructions)
+            text = buildString {
+                if (ownName != null) append(activity.getString(R.string.cpw_pair_own_name, ownName)).append(' ')
+                append(activity.getString(R.string.cpw_pair_instructions))
+            }
             setTextColor(0xFFE6E8EE.toInt())
             textSize = 15f
         })
@@ -135,7 +144,21 @@ class IphonePairingDialog(private val activity: Activity, private val onChosen: 
         register()
         CarPlayWireless.bonded(activity).filter(CarPlayWireless::looksLikeIphone).forEach(::addDevice)
         d.show()
+        makeVisible(a)
         search()
+    }
+
+    /**
+     * Lets the iPhone find the unit too while the dialog is open, where this Android allows it
+     * without asking (hidden `setScanMode`, free to call on the unit's Android 8.1). The iPhone may
+     * still hide the unit (see the class notes); searching from here does not depend on this.
+     */
+    private fun makeVisible(a: BluetoothAdapter) {
+        val visible = runCatching {
+            BluetoothAdapter::class.java.getMethod("setScanMode", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
+                .invoke(a, BluetoothAdapter.SCAN_MODE_CONNECTABLE_DISCOVERABLE, VISIBLE_SECONDS) as? Boolean
+        }.getOrElse { null }
+        AppLog.i("CarPlay pairing: own Bluetooth \"${runCatching { a.name }.getOrNull()}\" visible for ${VISIBLE_SECONDS}s: $visible")
     }
 
     private fun search() {
@@ -166,6 +189,7 @@ class IphonePairingDialog(private val activity: Activity, private val onChosen: 
         val name = CarPlayWireless.name(device)
         CarPlaySettings.setIphone(activity, device.address, name)
         CarPlayWireless.resetAutoMisses(activity)
+        AndroidSideProfiles.keepOnCar(activity, device.address)
         AppLog.i("CarPlay: iPhone for wireless CarPlay chosen: $name")
         ToastUtils.showToast(activity, activity.getString(R.string.cpw_pair_chosen, name), Toast.LENGTH_LONG, force = true)
         onChosen()
@@ -181,10 +205,19 @@ class IphonePairingDialog(private val activity: Activity, private val onChosen: 
                     if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) == BluetoothAdapter.STATE_ON && pairing == null) search()
                 BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
                     val device = device(intent) ?: return
-                    val target = pairing ?: return
-                    if (!device.address.equals(target.address, ignoreCase = true)) return
                     val state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE)
                     val previous = intent.getIntExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, BluetoothDevice.BOND_NONE)
+                    val target = pairing
+                    if (target == null) {
+                        // Paired from the iPhone's side while this dialog is open: take it.
+                        if (state == BluetoothDevice.BOND_BONDED && CarPlayWireless.looksLikeIphone(device)) {
+                            AppLog.i("CarPlay pairing: ${CarPlayWireless.name(device)} paired from the iPhone's side")
+                            select(device)
+                            dialog?.dismiss()
+                        }
+                        return
+                    }
+                    if (!device.address.equals(target.address, ignoreCase = true)) return
                     AppLog.i("CarPlay pairing: bond state $previous -> $state for ${CarPlayWireless.name(device)}")
                     if (state == BluetoothDevice.BOND_BONDED) {
                         pairing = null
@@ -262,5 +295,6 @@ class IphonePairingDialog(private val activity: Activity, private val onChosen: 
 
     private companion object {
         const val REQUEST_CODE = 0x3C0
+        const val VISIBLE_SECONDS = 300
     }
 }

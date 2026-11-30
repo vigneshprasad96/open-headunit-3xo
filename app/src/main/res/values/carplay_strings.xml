@@ -26,7 +26,6 @@
     <string name="hide_the_car_s_system_bars_while_carplay_is_open">Hide the selected system bar in Open Headunit and CarPlay.</string>
     <string name="in_carplay_swipe_down_with_three_fingers_to_open_diplay_se">In CarPlay, swipe down with three fingers to open Open Headunit settings.</string>
     <string name="make_diplay_feel_right_for_your_car">Make Open Headunit feel right for your car.</string>
-    <string name="on_your_iphone_open_settings_bluetooth_and_pair_with_the_c">On your iPhone, open Settings → Bluetooth and pair with the car. Then return to Open Headunit and choose Connect phone.</string>
     <string name="boot_start_repair_desc">Some firmwares block third-party boot receivers. This asks the head unit, over its own ADB link, to exempt Open Headunit from background limits so the boot broadcast can reach it. One-time; re-run after a firmware update.</string>
     <string name="receiver_based_on_xcertplay_licensed_under_gpl_3_0_diplay">Receiver based on xcertplay, licensed under GPL-3.0. Open Headunit’s interface follows DiAuto’s design, licensed under AGPL-3.0.\n\nIncludes AndroidX, Bouncy Castle, JmDNS and SLF4J. Source and license notices accompany this release.\n\nCarPlay and the CarPlay icon belong to Apple Inc. Open Headunit is an independent project.</string>
     <string name="reports_save_to_downloads_diplay">Reports save to Downloads/Open Headunit.\u0020</string>
@@ -84,8 +83,6 @@
     <string name="settings_disable_media_key_audio_focus_description">Stops Open Headunit from requesting media audio focus while CarPlay music is active. Enable this if your head unit routes its physical volume buttons to Open Headunit and they no longer adjust volume. Steering-wheel play, pause and track controls may stop working on head units that require focus. Applies at the next CarPlay connection.</string>
     <string name="settings_navigation_prompt_audio_focus_description">During each CarPlay navigation prompt, Open Headunit requests temporary audio focus that lets other sound duck, and releases it after the prompt. Try this if prompts are silent until music plays, or if music should get quieter during prompts. The head unit’s own audio may get quieter or pause during prompts. Applies at the next CarPlay connection.</string>
     <string name="settings_carplay_same_task_description">For launchers that show Open Headunit in a card or picture-in-picture window, such as BYD\'s DiYou desktop. CarPlay opens in Open Headunit\'s own window, as in 0.2.11 and earlier, instead of a separate full-screen one. Applies the next time CarPlay opens, without disconnecting.</string>
-    <string name="chosen_iphone_not_paired">The iPhone chosen in Open Headunit is no longer paired with the car</string>
-    <string name="connection_help_chosen_iphone_not_paired">Pair the iPhone with the car\'s Bluetooth again, or return to Open Headunit and tap Choose iPhone to pick another one. Then retry.</string>
     <string name="connection_help_choose_iphone">Several devices are paired with the car. Return to Open Headunit, tap Choose iPhone and pick yours, then retry.</string>
     <string name="car_hotspot_details_differ">The car hotspot settings differ from those saved in Open Headunit</string>
     <string name="hotspot_interface_not_found">The hotspot interface saved in Open Headunit does not exist on this car</string>

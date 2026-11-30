@@ -24,11 +24,15 @@ import com.shilapi.xcertplay.OpenHeadunitBridge
  * Wireless CarPlay starts over Bluetooth. DiPlay opens an iAP2 link to the iPhone through Android's
  * Bluetooth (not the TopWay module, which only carries the car's calls and music), sends it the
  * Wi-Fi details, and the rest runs over Wi-Fi. So the iPhone must be paired with the unit's
- * *Android* Bluetooth and chosen here ([CarPlaySettings.iphoneAddress]).
+ * *Android* Bluetooth and chosen here ([CarPlaySettings.iphoneAddress]). That pairing is for
+ * CarPlay's start only: the iPhone's calls and music stay on the car's module ([AndroidSideProfiles]).
  *
- * This object starts CarPlay by itself when that iPhone's Bluetooth connects (the car starting, the
- * driver getting in) and when the app starts with it already connected, unless the driver turned
- * that off, a CarPlay or Android Auto session already runs, or an iPhone is plugged in (USB wins).
+ * This object starts CarPlay by itself when that iPhone connects to the unit: to the car's module
+ * (TopWay's link broadcast, by address: the same iPhone has the same address on both radios, and
+ * the module links it whenever the driver gets in) or to Android's Bluetooth, and when the app
+ * starts with it already connected. Not when the driver turned that off, a CarPlay or Android Auto
+ * session already runs, an iPhone is plugged in (USB wins), or a session ended moments ago (the
+ * module links the iPhone again right after CarPlay lets it go).
  */
 object CarPlayWireless {
 
@@ -49,8 +53,20 @@ object CarPlayWireless {
             Route.CAR_MODULE else Route.ANDROID_BLUETOOTH
 
     fun setRoute(context: Context, route: Route) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_ROUTE, route.name).apply()
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val edit = prefs.edit().putString(KEY_ROUTE, route.name)
+        // A new route starts fresh: the module's remembered phone belongs to the old setup.
+        if (route != route(context)) edit.remove(KEY_MODULE_PHONE)
+        edit.apply()
         applyRoute(context)
+        if (route == Route.ANDROID_BLUETOOTH) AndroidSideProfiles.keepOnCar(context, CarPlaySettings.iphoneAddress(context))
+    }
+
+    /** The same Bluetooth address, whatever the separators and case (TopWay's broadcast and Android differ). */
+    fun sameAddress(a: String?, b: String?): Boolean {
+        val x = a?.filter { it.isLetterOrDigit() }?.uppercase().orEmpty()
+        val y = b?.filter { it.isLetterOrDigit() }?.uppercase().orEmpty()
+        return x.length == 12 && x == y
     }
 
     /** Tells the CarPlay stack which Bluetooth to start over; read when a wireless session starts. */
@@ -78,6 +94,22 @@ object CarPlayWireless {
             prefs.edit().putString(KEY_MODULE_PHONE, address).apply()
         }
     }
+
+    /**
+     * A CarPlay session ended. The module links the iPhone again right after CarPlay lets it go, and
+     * that must not reopen CarPlay over the home the driver just went back to: automatic starts
+     * wait [QUIET_AFTER_SESSION_MS] (a tap on the CarPlay tile still works at once).
+     */
+    fun onSessionEnded() {
+        sessionEndedAt = SystemClock.elapsedRealtime()
+    }
+
+    @Volatile private var sessionEndedAt = 0L
+
+    /** Set when a wired session ended by unplugging: the next start is wanted, quiet period or not. */
+    @Volatile private var resumeWanted = false
+
+    private const val QUIET_AFTER_SESSION_MS = 120_000L
 
     /** Automatic starts in a row that never reached a session; at [MAX_AUTO_MISSES] they stop. */
     private const val KEY_AUTO_MISSES = "wireless_auto_misses"
@@ -151,25 +183,52 @@ object CarPlayWireless {
             IntentFilter(com.andrerinas.openheadunit.connection.carkey.topway.TopwayBluetooth.ACTION_LINK_STATE),
             ContextCompat.RECEIVER_EXPORTED)
         applyRoute(app)
+        if (CarPlaySettings.wireless(app) && route(app) == Route.ANDROID_BLUETOOTH) {
+            AndroidSideProfiles.keepOnCar(app, CarPlaySettings.iphoneAddress(app))
+        }
         main.postDelayed({ startIfIphoneAlreadyConnected(app) }, LAUNCH_CHECK_DELAY_MS)
     }
 
+    /** The module's last reported link, so a routine "still connected" answer is not a new connection. */
+    @Volatile private var moduleLinked = false
+    @Volatile private var moduleLinkedAddress: String? = null
+
     /**
-     * Module route: TopWay's Bluetooth app says a phone connected to the car's module (its broadcast
-     * names the module, not the phone, so the phone is known by address only). Until a CarPlay
-     * session has run over the module, any phone starts an attempt; from then on only that iPhone
-     * does, so an Android phone on the car's Bluetooth is left alone.
+     * TopWay's Bluetooth app says a phone connected to the car's module (its broadcast names the
+     * module, not the phone, so the phone is known by address only). It also answers every link
+     * query the app sends (home, boot, CarPlay's link watch) with the same broadcast, so only a
+     * change counts: not linked before, or another phone.
+     *
+     * Android Bluetooth route: the chosen iPhone joining the car's Bluetooth is the driver getting
+     * in, so CarPlay starts (DiPlay then reaches the same iPhone over Android's Bluetooth).
+     *
+     * Module route: until a CarPlay session has run over the module, any phone starts an attempt;
+     * from then on only that iPhone does, so an Android phone on the car's Bluetooth is left alone.
      */
     private val moduleLinkReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val bt = com.andrerinas.openheadunit.connection.carkey.topway.TopwayBluetooth
-            if (intent.getIntExtra(bt.EXTRA_ACTION, 0) != bt.LINK_CONNECTED) return
+            val action = intent.getIntExtra(bt.EXTRA_ACTION, 0)
+            if (action == bt.LINK_DISCONNECTED) {
+                moduleLinked = false
+                return
+            }
+            if (action != bt.LINK_CONNECTED) return
             val address = intent.getStringExtra(bt.EXTRA_BT_ADDRESS)
+            val news = !moduleLinked || !sameAddress(address, moduleLinkedAddress)
+            moduleLinked = true
+            moduleLinkedAddress = address
             moduleLinkAddress = address
+            if (!news) return
             val app = context.applicationContext
-            if (route(app) != Route.CAR_MODULE) return
+            if (route(app) == Route.ANDROID_BLUETOOTH) {
+                val chosen = CarPlaySettings.iphoneAddress(app) ?: return
+                if (!sameAddress(address, chosen)) return // another phone, or the address is unknown
+                maybeStart(app, "the iPhone connected to the car's Bluetooth")
+                return
+            }
             val remembered = modulePhone(app)
-            if (remembered != null && (address == null || !address.equals(remembered, ignoreCase = true))) {
+            if (remembered != null && !sameAddress(address, remembered)) {
                 AppLog.i("CarPlay wireless: a phone other than the CarPlay iPhone connected to the car's Bluetooth; not starting")
                 return
             }
@@ -205,6 +264,7 @@ object CarPlayWireless {
     fun resumeAfterUnplug(context: Context) {
         if (!CarPlaySettings.wireless(context)) return
         CarPlaySettings.setNextStartWireless(context, true)
+        resumeWanted = true
         main.postDelayed({
             val iphone = chosenIphone(context)
             if (route(context) == Route.CAR_MODULE) {
@@ -229,6 +289,12 @@ object CarPlayWireless {
         }
         val now = SystemClock.elapsedRealtime()
         if (lastStartAt != 0L && now - lastStartAt < DEBOUNCE_MS) return
+        if (resumeWanted) {
+            resumeWanted = false
+        } else if (sessionEndedAt != 0L && now - sessionEndedAt < QUIET_AFTER_SESSION_MS) {
+            AppLog.i("CarPlay wireless: not starting ($reason): a CarPlay session ended moments ago")
+            return
+        }
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val misses = prefs.getInt(KEY_AUTO_MISSES, 0)
         if (misses >= MAX_AUTO_MISSES) {

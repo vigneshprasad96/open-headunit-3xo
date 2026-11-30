@@ -109,6 +109,8 @@
 
     <string name="cpw_pair_title">Pair an iPhone</string>
     <string name="cpw_pair_own_name">This head unit\'s own Bluetooth is called “%1$s”.</string>
+    <string name="cpw_autopair_approve">Wireless CarPlay: tap Pair on your iPhone, and on this screen, to pair it with the head unit. Calls and music stay on the car\'s Bluetooth.</string>
+    <string name="cpw_autopair_not_done">Wireless CarPlay: the pairing was not approved. You can pair the iPhone any time in Settings › Apple CarPlay › iPhone.</string>
     <string name="cpw_pair_new">Pair a new iPhone…</string>
     <string name="cpw_pair_instructions">Your iPhone will not show this head unit in its Bluetooth list. That is normal: pair from here. 1. On the iPhone, open Settings › Bluetooth and keep that screen open. 2. When your iPhone appears below, tap it. 3. Tap Pair on the iPhone and confirm the same code on both screens. Calls and music stay on the car\'s Bluetooth.</string>
     <string name="cpw_pair_searching">Searching…</string>

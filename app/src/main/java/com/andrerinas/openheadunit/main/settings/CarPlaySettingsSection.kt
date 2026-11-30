@@ -16,6 +16,7 @@ import com.andrerinas.openheadunit.BuildConfig
 import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.carplay.CarPlayLauncher
 import com.andrerinas.openheadunit.carplay.CarPlayWireless
+import com.andrerinas.openheadunit.carplay.IphoneAutoPair
 import com.andrerinas.openheadunit.carplay.IphonePairingDialog
 import com.andrerinas.openheadunit.carplay.WirelessCheckDialog
 import com.andrerinas.openheadunit.utils.AppLog
@@ -177,7 +178,13 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
             CarPlayWireless.applyRoute(c)
             CarPlayWireless.resetAutoMisses(c)
             if (on && CarPlayWireless.route(c) == CarPlayWireless.Route.ANDROID_BLUETOOTH &&
-                CarPlaySettings.iphoneAddress(c) == null) activity()?.let { IphonePairingDialog(it, refresh).choose() }
+                CarPlaySettings.iphoneAddress(c) == null) {
+                // The iPhone on the car's Bluetooth can be asked to pair directly (a pop-up on it);
+                // otherwise search for it from here.
+                val onCar = CarPlayWireless.carBluetoothPhone()
+                if (onCar != null) IphoneAutoPair.offer(c, onCar) { refresh() }
+                else activity()?.let { IphonePairingDialog(it, refresh).choose() }
+            }
         })
         if (wireless) {
             val routes = CarPlayWireless.Route.entries

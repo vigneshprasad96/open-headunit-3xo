@@ -193,6 +193,9 @@ object CarPlayWireless {
     @Volatile private var moduleLinked = false
     @Volatile private var moduleLinkedAddress: String? = null
 
+    /** The address of the phone on the car's Bluetooth now, as TopWay last reported it; null if none or unknown. */
+    fun carBluetoothPhone(): String? = moduleLinkedAddress?.takeIf { moduleLinked }
+
     /**
      * TopWay's Bluetooth app says a phone connected to the car's module (its broadcast names the
      * module, not the phone, so the phone is known by address only). It also answers every link
@@ -222,9 +225,18 @@ object CarPlayWireless {
             if (!news) return
             val app = context.applicationContext
             if (route(app) == Route.ANDROID_BLUETOOTH) {
-                val chosen = CarPlaySettings.iphoneAddress(app) ?: return
-                if (!sameAddress(address, chosen)) return // another phone, or the address is unknown
-                maybeStart(app, "the iPhone connected to the car's Bluetooth")
+                if (!CarPlaySettings.wireless(app)) return
+                val chosen = CarPlaySettings.iphoneAddress(app)
+                if (chosen != null && !sameAddress(address, chosen)) return // another phone, or the address is unknown
+                if (chosen != null && chosenIphone(app) != null) {
+                    maybeStart(app, "the iPhone connected to the car's Bluetooth")
+                    return
+                }
+                // No iPhone paired with the head unit's own Bluetooth yet (or it lost that pairing):
+                // ask this phone to pair, if it is an iPhone; the driver approves the pop-ups.
+                if (autoStart(app)) IphoneAutoPair.offer(app, address) {
+                    maybeStart(app, "the iPhone was just paired with the head unit")
+                }
                 return
             }
             val remembered = modulePhone(app)

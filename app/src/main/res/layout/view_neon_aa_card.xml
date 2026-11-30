@@ -23,10 +23,14 @@
     android:focusable="true"
     android:contentDescription="@string/tv_android_auto">
 
+    <!-- wrap_content and centred by layout_gravity: a FrameLayout re-measures its match_parent
+         children only when it has two or more, so with this one (the other child is gone) a
+         match_parent row kept its own height at the top of the taller pill (2.3.0 on the unit). -->
     <LinearLayout
         android:id="@+id/home_primary_content"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical"
         android:orientation="horizontal"
         android:gravity="center"
         android:paddingLeft="8dp"

@@ -10,6 +10,9 @@
     <string name="cpw_check_link_facade_ok">Yes, through the car\'s Bluetooth: the head unit\'s Bluetooth passed CarPlay\'s start on and the iPhone answered in %1$d ms. Wireless CarPlay can start this way.</string>
     <string name="cpw_check_link_facade_none">CarPlay\'s start was also sent through it for %1$d s and nothing came back from the iPhone (%2$d bytes received: %3$s).</string>
     <string name="cpw_check_unit">This head unit (for the next ways)</string>
+    <string name="cpw_check_module_line">The car\'s Bluetooth module: its data line</string>
+    <string name="cpw_check_module_line_heard">The iPhone through that line</string>
+    <string name="cpw_check_module_software">The car\'s Bluetooth module: its software (for the next ways)</string>
     <string name="cpw_check_call_in_listen">Listening for the iPhone\'s call</string>
     <string name="cpw_check_call_in_your_car">your car</string>
     <string name="cpw_check_step_call_in">Now on the iPhone: Settings › General › CarPlay, tap “%1$s” under Other Cars. Waiting %2$d s…</string>

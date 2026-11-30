@@ -17,6 +17,7 @@ import java.nio.ByteBuffer
 import java.time.Duration
 import java.util.zip.CRC32
 import java.util.zip.DeflaterOutputStream
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -93,6 +94,7 @@ class HomePreviewTest {
         activity.supportFragmentManager.beginTransaction().add(android.R.id.content, home).commitNow()
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
         val view = home.requireView()
+        if (look == UiTheme.SYNTHWAVE) assertAndroidAutoCentred(view)
         picture(view, name)
         if (alsoStaged) {
             stage(view)
@@ -100,6 +102,21 @@ class HomePreviewTest {
             picture(view, "$name-staged")
         }
         controller.pause().stop().destroy()
+    }
+
+    /**
+     * 2.3.0 on the unit: the Android Auto pill's words sat at its top, with a gap under them. Real text
+     * metrics only here (native graphics): the words' centre within 2 px of the pill's.
+     */
+    private fun assertAndroidAutoCentred(view: View) {
+        fun top(v: View): Int = IntArray(2).also { v.getLocationInWindow(it) }[1]
+        val pill = view.findViewById<View>(R.id.home_primary_card)
+        val first = view.findViewById<View>(R.id.tv_aa_label)
+        val last = view.findViewById<View>(R.id.aurora_aa_hint)
+        val offset = (top(first) + top(last) + last.height) / 2f - (top(pill) + pill.height / 2f)
+        println("Android Auto pill: ${pill.height} px tall, words ${top(first) - top(pill)} px from its top, " +
+            "centre $offset px off")
+        assertTrue("The Android Auto pill's words are $offset px off its centre", kotlin.math.abs(offset) <= 2f)
     }
 
     private fun picture(view: View, name: String) {

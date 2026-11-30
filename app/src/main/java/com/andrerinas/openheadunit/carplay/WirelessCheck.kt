@@ -107,8 +107,8 @@ object WirelessCheck {
 
     /** As DiPlay: the iAP2 marker again every second until the iPhone answers. */
     private const val MARKER_RESEND_MS = 1_000L
-    /** The whole check stays within about a minute. */
-    private const val TOTAL_BUDGET_MS = 130_000L
+    /** The whole check stays within three minutes, the driver's 45 s tap on the iPhone included. */
+    private const val TOTAL_BUDGET_MS = 180_000L
 
     /** How long the check waits for the driver to tap the car in the iPhone's CarPlay settings. */
     private const val CALL_IN_WAIT_MS = 45_000L
@@ -381,6 +381,40 @@ object WirelessCheck {
                     }
                 }
             }
+        }
+
+        // --- The car module's data line (2.3.1) ------------------------------------------------------
+        // 2.3.0's check on the 3XO: Android's Bluetooth is a front (links "connect" in 3 ms, nothing
+        // listens) and no bridge serves the module on 127.0.0.1:3152, but /dev/zj_bt_serial sits next to
+        // the module's UART. If this app can open it, the driver taps the car on the iPhone and the check
+        // reads what arrives (read only), then lists what else on the unit names the module.
+        if (talkToIphone) {
+            val nodes = CarModuleLine.probe()
+            try {
+                AppLog.i("CarPlay wireless check: module line: ${nodes.joinToString("; ") { it.summary() }}")
+                val line = nodes.firstOrNull { it.fd != null && it.path.endsWith("zj_bt_serial") }
+                add(if (line != null) Level.INFO else Level.WARN, R.string.cpw_check_module_line,
+                    nodes.joinToString("\n") { it.summary() })
+                val left = deadline - SystemClock.elapsedRealtime()
+                val fd = line?.fd
+                if (fd != null && !sessionOpen() && left > 15_000L) {
+                    val car = CarPlayWireless.carBluetoothName ?: c.getString(R.string.cpw_check_call_in_your_car)
+                    val wait = minOf(CALL_IN_WAIT_MS, left - 5_000L)
+                    progress(R.string.cpw_check_step_call_in, car, wait / 1000)
+                    val heard = CarModuleLine.listen(fd, wait)
+                    AppLog.i("CarPlay wireless check: module line heard: ${heard.summary()}")
+                    add(when {
+                        heard.iap2 -> Level.OK
+                        heard.bytes > 0 -> Level.INFO
+                        else -> Level.WARN
+                    }, R.string.cpw_check_module_line_heard, heard.summary())
+                }
+            } finally {
+                nodes.forEach { it.close() }
+            }
+            val software = runCatching { CarModuleLine.software(c) }.getOrElse { "unreadable (${it.javaClass.simpleName})" }
+            AppLog.i("CarPlay wireless check: module software: ${software.replace('\n', ' ')}")
+            add(Level.INFO, R.string.cpw_check_module_software, software)
         }
 
         // --- Wi-Fi --------------------------------------------------------------------------------

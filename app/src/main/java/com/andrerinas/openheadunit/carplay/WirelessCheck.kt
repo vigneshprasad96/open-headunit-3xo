@@ -10,6 +10,8 @@ import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.andrerinas.openheadunit.R
@@ -22,6 +24,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -143,6 +147,28 @@ object WirelessCheck {
         var android = Answer.UNKNOWN
         var module = Answer.UNKNOWN
 
+        // --- A CarPlay connection already there -------------------------------------------------
+        // Connected wirelessly: that is the answer. A start that has not connected (a CarPlay screen
+        // still trying, e.g. the automatic start retrying) is stopped first, so the tests below run
+        // instead of being skipped; never a USB session. Found in the car: the check skipped every
+        // iPhone test because an automatic start was retrying in the background.
+        if (talkToIphone && sessionOpen()) {
+            if (OpenHeadunitBridge.sessionActive() && OpenHeadunitBridge.sessionWireless()) {
+                if (CarPlayWireless.route(c) == CarPlayWireless.Route.CAR_MODULE) module = Answer.WORKS else android = Answer.WORKS
+                add(Level.OK, R.string.cpw_check_running_now_title, c.getString(R.string.cpw_check_running_now))
+            } else if (!OpenHeadunitBridge.sessionActive() && CarPlayLauncher.attachedIphone(c) == null) {
+                AppLog.i("CarPlay wireless check: stopping a CarPlay start that has not connected, to test")
+                val done = CountDownLatch(1)
+                Handler(Looper.getMainLooper()).post {
+                    runCatching { OpenHeadunitBridge.endSession("head unit check") }
+                    done.countDown()
+                }
+                done.await(3, TimeUnit.SECONDS)
+                SystemClock.sleep(2_000) // let Android's Bluetooth let go of that attempt's link
+                add(Level.INFO, R.string.cpw_check_stopped_attempt_title, c.getString(R.string.cpw_check_stopped_attempt))
+            }
+        }
+
         // --- The CarPlay identity ---------------------------------------------------------------
         if (CarPlayLauncher.hasIdentity(c)) add(Level.OK, R.string.cpw_check_identity, c.getString(R.string.cpw_check_identity_ok))
         else add(Level.FAIL, R.string.cpw_check_identity, c.getString(R.string.cpw_check_identity_missing))
@@ -173,7 +199,8 @@ object WirelessCheck {
                     android = Answer.NO
                     add(Level.FAIL, R.string.cpw_check_sockets, c.getString(R.string.cpw_check_sockets_missing))
                 } else {
-                    add(Level.WARN, R.string.cpw_check_sockets, c.getString(R.string.cpw_check_sockets_error, describe(e)))
+                    // Only the listening kind failed; CarPlay dials the iPhone, which is tested below.
+                    add(Level.INFO, R.string.cpw_check_sockets, c.getString(R.string.cpw_check_sockets_listen_failed, describe(e)))
                 }
             }
         }
@@ -195,7 +222,8 @@ object WirelessCheck {
         }
 
         // --- Does the iPhone answer over this Bluetooth? ------------------------------------------
-        if (talkToIphone && adapter != null && bluetoothOn && socketsWork && chosen != null) {
+        if (talkToIphone && adapter != null && bluetoothOn && android != Answer.NO && chosen != null) {
+            AppLog.i("CarPlay wireless check: listening sockets ${if (socketsWork) "work" else "failed"}; testing the iPhone link")
             if (sessionOpen()) {
                 add(Level.INFO, R.string.cpw_check_link, c.getString(R.string.cpw_check_link_skipped_session))
             } else {

@@ -2,6 +2,11 @@
 <!-- Wireless Apple CarPlay: "Check this head unit", the parts about which Bluetooth reaches the iPhone.
      Plain words for the driver first; technical details only in the brackets at the end. -->
 <resources>
+    <string name="cpw_check_running_now_title">Wireless CarPlay now</string>
+    <string name="cpw_check_running_now">Connected wirelessly right now: wireless CarPlay works on this head unit.</string>
+    <string name="cpw_check_stopped_attempt_title">CarPlay start</string>
+    <string name="cpw_check_stopped_attempt">A CarPlay start that had not connected was stopped, so the tests below could run.</string>
+    <string name="cpw_check_sockets_listen_failed">Listening for connections did not work (%1$s). Wireless CarPlay does not need that: the head unit calls the iPhone, tested below.</string>
     <string name="cpw_check_step_android">Testing the head unit\'s own Bluetooth with %1$s…</string>
     <string name="cpw_check_step_module">Testing the car\'s Bluetooth…</string>
 

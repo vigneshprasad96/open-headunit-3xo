@@ -1,8 +1,10 @@
 package com.andrerinas.openheadunit.utils
 
+import android.app.Activity
 import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -92,19 +94,27 @@ object CarLauncherManager {
      * Uses RoleManager on Android 10+ (API 29+), or ACTION_HOME_SETTINGS / Home intent on older APIs.
      */
     fun promptSetDefaultLauncher(context: Context) {
+        if (!isLauncherEnabled(context)) {
+            AppLog.w("CarLauncherManager: the home alias is off (Use as Car Launcher off?), so the system has nothing of ours to pick")
+        }
         // Android 10+ (API 29+) RoleManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             try {
                 val roleManager = context.getSystemService(RoleManager::class.java)
                 if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
-                    if (!roleManager.isRoleHeld(RoleManager.ROLE_HOME)) {
-                        val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        context.startActivity(intent)
-                        return
-                    } else {
+                    if (roleManager.isRoleHeld(RoleManager.ROLE_HOME)) {
                         AppLog.i("CarLauncherManager: OpenHU is already the default Home app (ROLE_HOME held)")
+                        return
+                    }
+                    // The role dialog needs to know which app asks, and only startActivityForResult from
+                    // an activity tells it: started with startActivity (+ NEW_TASK) it closes at once and
+                    // nothing happens, which is what the 3XO's owner saw ("not able to make this the
+                    // default launcher"). Without an activity, the settings pages below are next.
+                    val activity = findActivity(context)
+                    val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)
+                    if (activity != null && intent.resolveActivity(context.packageManager) != null) {
+                        activity.startActivityForResult(intent, REQUEST_HOME_ROLE)
+                        AppLog.i("CarLauncherManager: asked for the Home role")
                         return
                     }
                 }
@@ -113,23 +123,35 @@ object CarLauncherManager {
             }
         }
 
-        // Fallback: Open system Home settings or trigger Home chooser
-        try {
-            val homeSettingsIntent = Intent(Settings.ACTION_HOME_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(homeSettingsIntent)
-        } catch (_: Exception) {
-            try {
-                val chooserIntent = Intent(Intent.ACTION_MAIN).apply {
-                    addCategory(Intent.CATEGORY_HOME)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(chooserIntent)
-            } catch (e2: Exception) {
-                AppLog.e("CarLauncherManager: failed to prompt for default launcher: ${e2.message}")
+        // Fallback: the system's Home app setting, else its default apps page, else the Home chooser.
+        for (action in listOf(Settings.ACTION_HOME_SETTINGS, "android.settings.MANAGE_DEFAULT_APPS_SETTINGS")) {
+            val page = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (page.resolveActivity(context.packageManager) != null && runCatching { context.startActivity(page) }.isSuccess) {
+                AppLog.i("CarLauncherManager: opened $action")
+                return
             }
         }
+        try {
+            val chooserIntent = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooserIntent)
+        } catch (e2: Exception) {
+            AppLog.e("CarLauncherManager: failed to prompt for default launcher: ${e2.message}")
+        }
+    }
+
+    private const val REQUEST_HOME_ROLE = 0x4E01
+
+    /** The activity behind [context] (a fragment's context is its activity, possibly wrapped). */
+    private fun findActivity(context: Context): Activity? {
+        var c: Context? = context
+        while (c is ContextWrapper) {
+            if (c is Activity) return c
+            c = c.baseContext
+        }
+        return null
     }
 
     /**

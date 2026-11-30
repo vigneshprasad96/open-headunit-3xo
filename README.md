@@ -371,7 +371,7 @@ original gamepad keymap. Tap it seven times again to hide them.
 | Steering-wheel buttons do nothing in Android Auto | Learn them again (**Input → Learn steering wheel**). Try the other impedance if a button is misread. |
 | After a call the car's call screen stays on top | Allow **Display over other apps** (**Head Unit Settings → Automation**). |
 | No sound from Bluetooth music after starting the car | Make sure the phone is connected to the car's Bluetooth. Play/pause on the Now Playing card wakes it up. |
-| Home button opens the old TopWay launcher | **Head Unit Settings → More Features → Default Home App**, choose Open Headunit. |
+| Home button opens the old TopWay launcher | Keep **Use as Car Launcher** on, then **Head Unit Settings → More Features → Default Home App** and confirm Open Headunit in the dialog. If no dialog appears: Android **Settings → Apps → Default apps → Home app → Open Headunit**. |
 | Need logs for a bug report | Unlock developer settings (tap Version seven times), then use log capture and **Export Logs** in the **Debug** section. |
 | Wireless CarPlay does not start | Run **Settings → Apple CarPlay → Check this head unit** with the iPhone near and unlocked, and follow the rows marked ! or ✕. Then save a CarPlay report (same tab) for a bug report. |
 | The head unit's own Bluetooth name does not show on the iPhone | Normal: iPhones list car kits and headphones, not a head unit's Android Bluetooth. Pair from the head unit instead: **Settings → Apple CarPlay → iPhone → Pair a new iPhone**, with the iPhone's **Settings → Bluetooth** screen open. |

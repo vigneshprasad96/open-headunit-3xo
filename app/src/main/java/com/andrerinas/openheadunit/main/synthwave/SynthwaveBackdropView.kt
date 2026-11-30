@@ -126,14 +126,20 @@ class SynthwaveBackdropView @JvmOverloads constructor(
 
     override fun isOpaque(): Boolean = true
 
+    /** Redraws a Neon backdrop when the background is switched in Themes (photo or painted sunset). */
+    private var sceneWatch: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         viewTreeObserver.addOnPreDrawListener(preDraw)
         // The scene covers the window, so the window's own background need not be painted under it.
         activity()?.setOpaqueContent(true)
+        sceneWatch = UiTheme.watchNeonScene(context) { if (neonGrade) invalidate() }
     }
 
     override fun onDetachedFromWindow() {
+        sceneWatch?.let { UiTheme.unwatchNeonScene(context, it) }
+        sceneWatch = null
         activity()?.setOpaqueContent(false)
         viewTreeObserver.removeOnPreDrawListener(preDraw)
         super.onDetachedFromWindow()
@@ -180,7 +186,8 @@ class SynthwaveBackdropView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         if (width == 0 || height == 0) return
-        val scene = SynthwaveScene.get(resources, width, height, glass, aurora, neonGrade)
+        val scene = SynthwaveScene.get(resources, width, height, glass, aurora, neonGrade,
+            painted = neonGrade && UiTheme.neonPainted(context))
         dst.set(0, 0, width, height)
         src.set(0, 0, scene.blurred.width, scene.blurred.height)
         if (fullBlur) {

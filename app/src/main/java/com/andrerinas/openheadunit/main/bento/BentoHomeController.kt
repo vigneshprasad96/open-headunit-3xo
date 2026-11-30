@@ -297,8 +297,13 @@ class BentoHomeController(
             root.findViewById<ImageView>(R.id.bento_radio_play_icon)?.setImageResource(
                 if (radio.isPlaying) R.drawable.sw_ic_pause else R.drawable.sw_ic_play)
             root.findViewById<View>(R.id.bento_radio_play)?.isSelected = radio.isPlaying
-            root.findViewById<View>(R.id.bento_tile_radio)?.background =
-                UiTheme.drawable(context, if (radio.isPlaying) R.attr.uiCardLiveBg else R.attr.uiCardAltBg)
+            root.findViewById<View>(R.id.bento_tile_radio)?.let { tile ->
+                // The Neon home's radio card keeps its neon outline (NeonDecor marks it): replacing it
+                // here took the outline away the first time the radio was tuned or played.
+                if (tile.getTag(R.id.neon_keep_background) != true) {
+                    tile.background = UiTheme.drawable(context, if (radio.isPlaying) R.attr.uiCardLiveBg else R.attr.uiCardAltBg)
+                }
+            }
         }
     }
 

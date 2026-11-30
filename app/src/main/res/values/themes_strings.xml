@@ -9,5 +9,8 @@
     <string name="theme_synthwave_summary">Palm-tree sunset, neon pink and cyan, bold condensed capitals</string>
     <string name="theme_glass">Glass</string>
     <string name="theme_glass_summary">Dark ambient light, white frosted glass, clean sentence-case type</string>
+    <string name="theme_neon_scene_category">Synthwave home background</string>
+    <string name="theme_neon_painted">Painted sunset</string>
+    <string name="theme_neon_painted_summary">On: the painted night sunset with the big sun and the skyline. Off: your palm-tree photo in night colours.</string>
     <string name="theme_info">The look changes the home, Radio, More Apps, Sound, call and CarPlay connecting screens. Aurora also arranges the home its own way: a big CarPlay tile, and Radio, Apps and Sound on the driver\'s side.</string>
 </resources>

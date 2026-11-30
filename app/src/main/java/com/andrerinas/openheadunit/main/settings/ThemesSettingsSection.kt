@@ -32,6 +32,21 @@ class ThemesSettingsSection(private val context: Context, private val refresh: (
                 },
             ))
         }
+        // The Neon home (Synthwave) draws over either background; the home redraws as soon as it changes.
+        if (current == UiTheme.SYNTHWAVE) {
+            items.add(SettingItem.CategoryHeader("themeNeonScene", R.string.theme_neon_scene_category))
+            items.add(SettingItem.ToggleSettingEntry(
+                stableId = "theme_neon_painted",
+                nameResId = R.string.theme_neon_painted,
+                descriptionResId = R.string.theme_neon_painted_summary,
+                isChecked = UiTheme.neonPainted(context),
+                onCheckedChanged = { on ->
+                    AppLog.i("Settings: Neon background = ${if (on) "painted" else "photo"}")
+                    UiTheme.setNeonPainted(context, on)
+                    refresh()
+                },
+            ))
+        }
         items.add(SettingItem.InfoBanner("themeInfo", R.string.theme_info))
         return items
     }

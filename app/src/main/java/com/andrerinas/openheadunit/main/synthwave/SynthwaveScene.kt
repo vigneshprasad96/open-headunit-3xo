@@ -34,7 +34,8 @@ import kotlin.math.max
  */
 object SynthwaveScene {
 
-    class Pair(val width: Int, val height: Int, val glass: Boolean, val sharp: Bitmap, val blurred: Bitmap, val aurora: Boolean = false)
+    class Pair(val width: Int, val height: Int, val glass: Boolean, val sharp: Bitmap, val blurred: Bitmap, val aurora: Boolean = false,
+               val painted: Boolean = false)
 
     private var cached: Pair? = null
     /** The Neon home's graded scene, kept apart so the other screens do not decode the photo again. */
@@ -42,25 +43,31 @@ object SynthwaveScene {
 
     /**
      * Main thread. [aurora] paints the Aurora look's night sky instead (it counts as [glass] elsewhere).
-     * [neon] gives the Synthwave scene the Neon home's night grade ([neonGrade]).
+     * [neon] is the Neon home's scene: the palm photo with the night grade ([neonGrade]), or with
+     * [painted] the painted sunset of the first mock (already a night scene, so no grade).
      */
-    fun get(resources: Resources, width: Int, height: Int, glass: Boolean = false, aurora: Boolean = false, neon: Boolean = false): Pair {
+    fun get(resources: Resources, width: Int, height: Int, glass: Boolean = false, aurora: Boolean = false,
+            neon: Boolean = false, painted: Boolean = false): Pair {
         val night = neon && !glass && !aurora
+        val sunset = night && painted
         val last = if (night) cachedNeon else cached
-        last?.let { if (it.width == width && it.height == height && it.glass == glass && it.aurora == aurora) return it }
+        last?.let {
+            if (it.width == width && it.height == height && it.glass == glass && it.aurora == aurora && it.painted == sunset) return it
+        }
         val density = resources.displayMetrics.density
         val sharp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(sharp)
         when {
             aurora -> paintAurora(canvas, width, height)
             glass -> paintAmbient(canvas, width, height)
+            sunset -> paint(canvas, width, height)
             !paintPhoto(resources, canvas, width, height) -> paint(canvas, width, height)
         }
-        if (night) neonGrade(canvas, width, height)
+        if (night && !sunset) neonGrade(canvas, width, height)
         // A quarter-size copy blurred with three box passes: close to the mock's 22px backdrop blur.
         val small = Bitmap.createScaledBitmap(sharp, (width / 4).coerceAtLeast(1), (height / 4).coerceAtLeast(1), true)
         boxBlur(small, radius = (5 * density).toInt().coerceAtLeast(2), passes = 3)
-        return Pair(width, height, glass, sharp, small, aurora).also { if (night) cachedNeon = it else cached = it }
+        return Pair(width, height, glass, sharp, small, aurora, sunset).also { if (night) cachedNeon = it else cached = it }
     }
 
     /**

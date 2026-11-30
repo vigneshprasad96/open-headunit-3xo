@@ -5,36 +5,38 @@ import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.LinearGradient
+import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
+import android.text.Editable
+import android.text.Spanned
+import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.widget.TextView
 import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.main.synthwave.SynthwaveBackdropView
 import java.util.Calendar
 
 /**
- * What the Neon home (fragment_home_neon, the Synthwave theme in Apple CarPlay's manner, approved mock
- * "3 - Neon") draws beyond its XML: the neon card outlines (cyan into violet into hot pink, with a soft
- * glow), faint VHS scanlines over the scene, chrome type on the "Apple CarPlay" title and the radio
- * frequency, the greeting for the time of day, and the rail's shortcuts, which press the card they
- * stand for (so CarPlayHomeCard, HomeFragment and BentoHomeController keep the only click logic).
+ * What the Neon home (fragment_home_neon, the Synthwave theme in Apple CarPlay's manner: approved mock
+ * "3 - Neon", redesigned without its rail as "B - Clock in the card") draws beyond its XML: the neon card
+ * outlines and halos, the scene's night grade, faint VHS scanlines, chrome type on the "Apple CarPlay"
+ * title and the radio frequency, the time with a small "PM", the greeting for the time of day, the
+ * sunset artwork while a song has none, and Open CarPlay, which presses the CarPlay card (so
+ * CarPlayHomeCard, HomeFragment and BentoHomeController keep the only click logic).
  */
 object NeonDecor {
 
-    private val CARDS = listOf(R.id.neon_rail, R.id.carplay_card, R.id.bento_music_card, R.id.bento_tile_radio)
+    private val CARDS = listOf(R.id.carplay_card, R.id.bento_music_card, R.id.bento_tile_radio)
     private val CHROME = listOf(R.id.neon_cp_title, R.id.bento_radio_freq)
-    private val SHORTCUTS = listOf(
-        R.id.neon_open_carplay to R.id.carplay_card,
-        R.id.neon_rail_carplay to R.id.carplay_card,
-        R.id.neon_rail_music to R.id.bento_music_card,
-        R.id.neon_rail_radio to R.id.bento_tile_radio,
-        R.id.neon_rail_aa to R.id.home_primary_card,
-    )
+    private val SHORTCUTS = listOf(R.id.neon_open_carplay to R.id.carplay_card)
 
     fun apply(root: View) {
         val density = root.resources.displayMetrics.density
@@ -46,7 +48,8 @@ object NeonDecor {
         }
         // The mock's cards show the scene itself under their dark tint, not the other looks' frosted
         // glass (blurred and saturated, it turned them a pale haze on the unit), each with a halo:
-        // box-shadow 0 0 18px pink 35%, 0 0 36px cyan 15%. Open CarPlay and the rail's CarPlay icon glow pink.
+        // box-shadow 0 0 18px pink 35%, 0 0 36px cyan 15%. Open CarPlay glows pink. The scene is the
+        // night-graded palm photo or the painted sunset (Themes: UiTheme.neonPainted).
         root.findViewById<SynthwaveBackdropView>(R.id.bento_backdrop)?.let { backdrop ->
             backdrop.neonGrade = true
             backdrop.clearFrost()
@@ -56,14 +59,20 @@ object NeonDecor {
             root.findViewById<View>(R.id.neon_open_carplay)?.let {
                 backdrop.glow(it, 999 * density, SynthwaveBackdropView.GlowLayer(0x99FF2E88.toInt(), 18 * density))
             }
-            root.findViewById<View>(R.id.neon_rail_carplay)?.let {
-                backdrop.glow(it, 14 * density, SynthwaveBackdropView.GlowLayer(0xB3FF2E88.toInt(), 16 * density))
-            }
         }
-        // The rail's CarPlay status is two short lines under the time, not Aurora's boxed chip.
-        root.findViewById<View>(R.id.bento_status_carplay)?.apply {
-            background = null
-            setTag(R.id.neon_keep_background, true)
+        // CarPlay's status is the layout's cyan chip, not Aurora's (CarPlayHomeCard.paintStatusChip).
+        root.findViewById<View>(R.id.bento_status_carplay)?.setTag(R.id.neon_keep_background, true)
+        root.findViewById<TextView>(R.id.bento_clock)?.let(::smallMeridiem)
+        // Song titles as written, not the Synthwave look's capitals.
+        root.findViewById<TextView>(R.id.bento_music_title)?.isAllCaps = false
+        root.findViewById<View>(R.id.bento_music_art)?.apply {
+            background = SunsetArtDrawable(density)
+            val corner = 12 * density
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) =
+                    outline.setRoundRect(0, 0, view.width, view.height, corner)
+            }
+            clipToOutline = true
         }
         // The Android Auto pill: its glass back (HomeUiHelper painted the theme's card over it already).
         root.findViewById<View>(R.id.home_primary_card)?.apply {
@@ -76,6 +85,31 @@ object NeonDecor {
         SHORTCUTS.forEach { (from, to) ->
             root.findViewById<View>(from)?.setOnClickListener { root.findViewById<View>(to)?.performClick() }
         }
+    }
+
+    /**
+     * The mock's "7:07 PM": the time large and "PM" (or "AM", before or after it as the locale writes
+     * it) at a third of its size in the softer white, on the same line. TopBar rewrites the time every
+     * few seconds, so this restyles each new text; with a watcher attached the TextView keeps its text
+     * as an Editable, which takes spans in place.
+     */
+    private fun smallMeridiem(clock: TextView) {
+        clock.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable) {
+                s.getSpans(0, s.length, RelativeSizeSpan::class.java).forEach(s::removeSpan)
+                s.getSpans(0, s.length, ForegroundColorSpan::class.java).forEach(s::removeSpan)
+                val text = s.toString()
+                val time = Regex("[0-9][0-9:.]*[0-9]").find(text) ?: return
+                for (part in listOf(0 until time.range.first, time.range.last + 1 until text.length)) {
+                    if (part.isEmpty() || text.substring(part.first, part.last + 1).isBlank()) continue
+                    s.setSpan(RelativeSizeSpan(0.36f), part.first, part.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    s.setSpan(ForegroundColorSpan(0xB8FFFFFF.toInt()), part.first, part.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            }
+        })
+        clock.text = clock.text
     }
 
     private fun greeting(): Int = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
@@ -105,7 +139,7 @@ object NeonDecor {
 }
 
 /**
- * A Neon card: the mock's dark see-through fill (rgba(10,4,22,.38)) under a cyan, violet and hot-pink
+ * A Neon card: the mock's dark see-through fill (rgba(10,4,22,.42)) under a cyan, violet and hot-pink
  * outline. Its halo is drawn behind it by SynthwaveBackdropView.glow (a drawable cannot paint outside
  * its view).
  */
@@ -118,8 +152,9 @@ class NeonCardDrawable(density: Float) : Drawable() {
     private val rect = RectF()
 
     private companion object {
-        const val FILL = 0x610A0416
-        const val FILL_ALPHA = 0x61
+        // rgba(10,4,22,.42): the redesign mock "B - Clock in the card" (the first mock had .38).
+        const val FILL = 0x6B0A0416
+        const val FILL_ALPHA = 0x6B
     }
 
     override fun onBoundsChange(bounds: Rect) {
@@ -154,6 +189,56 @@ class NeonCardDrawable(density: Float) : Drawable() {
 
     @Deprecated("Deprecated in Java")
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+}
+
+/**
+ * The mock's artwork for a song without its own: a synthwave sunset, purple sky into pink and orange,
+ * a pale sun low in the middle and dark stripes across it every 12dp. Under bento_music_art's image, so
+ * real album art covers it.
+ */
+class SunsetArtDrawable(private val density: Float) : Drawable() {
+
+    private val sky = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+    private val sun = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFE08A.toInt() }
+    private val stripe = Paint().apply { color = 0xD92A0F3F.toInt() }
+
+    override fun onBoundsChange(bounds: Rect) {
+        sky.shader = LinearGradient(0f, bounds.top.toFloat(), 0f, bounds.bottom.toFloat(),
+            intArrayOf(0xFF1B0A33.toInt(), 0xFF5A1A6E.toInt(), 0xFFE2407F.toInt(), 0xFFFF9A4D.toInt()),
+            floatArrayOf(0f, 0.45f, 0.70f, 1f), Shader.TileMode.CLAMP)
+    }
+
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        canvas.drawRect(b, sky)
+        val cx = b.exactCenterX()
+        val cy = b.top + b.height() * 0.64f
+        // CSS radial-gradient(circle at 50% 64%, sun 0 25%): a quarter of the way to the farthest corner.
+        val reach = kotlin.math.hypot(b.width() / 2f, cy - b.top)
+        canvas.drawCircle(cx, cy, reach * 0.25f, sun)
+        var y = b.top + 9 * density
+        while (y < b.bottom) {
+            canvas.drawRect(b.left.toFloat(), y, b.right.toFloat(), y + 3 * density, stripe)
+            y += 12 * density
+        }
+    }
+
+    override fun setAlpha(alpha: Int) {
+        sky.alpha = alpha
+        sun.alpha = alpha
+        stripe.alpha = alpha * 0xD9 / 255
+        invalidateSelf()
+    }
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {
+        sky.colorFilter = colorFilter
+        sun.colorFilter = colorFilter
+        stripe.colorFilter = colorFilter
+        invalidateSelf()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.OPAQUE
 }
 
 /** Faint VHS scanlines: one dark pixel row in every three. */

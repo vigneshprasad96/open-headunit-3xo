@@ -93,7 +93,7 @@ class ThemedHomeInflateTest {
      */
     @Test
     @Config(application = App::class, shadows = [ShadowApp::class])
-    fun neonHomeRunsInHomeFragment() = runHome(UiTheme.SYNTHWAVE, R.id.neon_rail)
+    fun neonHomeRunsInHomeFragment() = runHome(UiTheme.SYNTHWAVE, R.id.neon_cp_title)
 
     @Test
     @Config(application = App::class, shadows = [ShadowApp::class])

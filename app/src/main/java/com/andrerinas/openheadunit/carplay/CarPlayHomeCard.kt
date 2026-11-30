@@ -92,6 +92,9 @@ object CarPlayHomeCard {
         subtitle?.visibility = if (state == State.IDLE && !wirelessReady) View.GONE else View.VISIBLE
     }
 
+    private const val NEON_CYAN = 0xFF3BE8FF.toInt()
+    private const val NEON_ICE = 0xFFBFF8FF.toInt()
+
     /** The iPhone's name for "… ready": the chosen one on Android Bluetooth, else just "iPhone". */
     private fun readyName(context: Context): String =
         if (CarPlayWireless.route(context) == CarPlayWireless.Route.ANDROID_BLUETOOTH)
@@ -118,13 +121,17 @@ object CarPlayHomeCard {
             return
         }
         chip.visibility = View.VISIBLE
-        // The Neon home's rail shows the status as plain lines (NeonDecor marks it), not a boxed chip.
-        if (chip.getTag(R.id.neon_keep_background) != true) {
-            chip.setBackgroundResource(if (live) R.drawable.au_chip_accent_bg else R.drawable.au_chip_bg)
+        // The Neon home's chip keeps its cyan look (NeonDecor marks it): ice-white text, cyan logo,
+        // all cyan while CarPlay runs. Aurora's turns to its accent.
+        val neon = chip.getTag(R.id.neon_keep_background) == true
+        if (!neon) chip.setBackgroundResource(if (live) R.drawable.au_chip_accent_bg else R.drawable.au_chip_bg)
+        val color = when {
+            neon && live -> NEON_CYAN
+            neon -> NEON_ICE
+            else -> ContextCompat.getColor(context, if (live) R.color.au_accent else R.color.au_text_2)
         }
-        val color = ContextCompat.getColor(context, if (live) R.color.au_accent else R.color.au_text_2)
         text?.setText(label)
         text?.setTextColor(color)
-        icon?.setColorFilter(color)
+        icon?.setColorFilter(if (neon) NEON_CYAN else color)
     }
 }

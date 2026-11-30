@@ -3,6 +3,10 @@ package com.andrerinas.openheadunit.main
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
+import android.view.View
+import android.widget.ImageView
+import android.widget.TextView
+import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.main.theme.UiTheme
 import java.io.ByteArrayOutputStream
@@ -40,12 +44,43 @@ import org.robolectric.annotation.GraphicsMode
 class HomePreviewTest {
 
     @Test
-    fun neon() = shoot(UiTheme.SYNTHWAVE, "neon")
+    fun neon() = shoot(UiTheme.SYNTHWAVE, "neon", alsoStaged = true)
+
+    /** The same home over the painted sunset (Themes > Synthwave home background > Painted sunset). */
+    @Test
+    fun neonPainted() {
+        UiTheme.setNeonPainted(RuntimeEnvironment.getApplication(), true)
+        shoot(UiTheme.SYNTHWAVE, "neon-painted", alsoStaged = true)
+    }
+
+    /**
+     * A PC has no Bluetooth song, radio or Wi-Fi: the "-staged" picture puts the car's (a song over
+     * Bluetooth, 97.2 FM, Bluetooth and Wi-Fi on) into the same views, to compare with the mockups.
+     */
+    private fun stage(view: View) {
+        view.findViewById<TextView>(R.id.bento_music_title)?.text = "Aaya Sher (From “The Paradise”)"
+        view.findViewById<TextView>(R.id.bento_music_artist)?.text = "Anirudh Ravichander, Jangi Reddy"
+        view.findViewById<TextView>(R.id.bento_music_state)?.apply { text = "● BLUETOOTH"; visibility = View.VISIBLE }
+        view.findViewById<View>(R.id.bento_music_controls)?.alpha = 1f
+        view.findViewById<TextView>(R.id.bento_radio_freq)?.text = "97.2"
+        view.findViewById<TextView>(R.id.bento_radio_unit)?.text = "MHz"
+        view.findViewById<ImageView>(R.id.bento_status_bt)?.apply { setImageResource(R.drawable.sw_ic_bluetooth); visibility = View.VISIBLE }
+        view.findViewById<ImageView>(R.id.bento_status_wifi)?.apply { setImageResource(R.drawable.sw_ic_wifi); visibility = View.VISIBLE }
+    }
 
     @Test
     fun aurora() = shoot(UiTheme.AURORA, "aurora")
 
-    private fun shoot(look: UiTheme, name: String) {
+    /** The Synthwave backgrounds exactly as the unit paints them, for design mockups. */
+    @Test
+    fun scenes() {
+        val resources = RuntimeEnvironment.getApplication().resources
+        val dir = File("build/home-previews").absoluteFile.also { it.mkdirs() }
+        writePng(com.andrerinas.openheadunit.main.synthwave.SynthwaveScene.get(resources, 1280, 480).sharp, File(dir, "scene-photo.png"))
+        writePng(com.andrerinas.openheadunit.main.synthwave.SynthwaveScene.get(resources, 1280, 480, neon = true).sharp, File(dir, "scene-photo-night.png"))
+    }
+
+    private fun shoot(look: UiTheme, name: String, alsoStaged: Boolean = false) {
         val app = RuntimeEnvironment.getApplication()
         UiTheme.set(app, look)
         // As in the car: wireless CarPlay set up with the driver's iPhone chosen ("@vp ready").
@@ -58,13 +93,22 @@ class HomePreviewTest {
         activity.supportFragmentManager.beginTransaction().add(android.R.id.content, home).commitNow()
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
         val view = home.requireView()
+        picture(view, name)
+        if (alsoStaged) {
+            stage(view)
+            shadowOf(Looper.getMainLooper()).idle()
+            picture(view, "$name-staged")
+        }
+        controller.pause().stop().destroy()
+    }
+
+    private fun picture(view: View, name: String) {
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
         val out = File("build/home-previews/$name.png").absoluteFile
         out.parentFile.mkdirs()
         writePng(bitmap, out)
         println("Home preview: $out (${bitmap.width}x${bitmap.height})")
-        controller.pause().stop().destroy()
     }
 
     /** A plain RGBA PNG (unit tests compile against android.jar, so there is no ImageIO). */

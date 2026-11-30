@@ -45,6 +45,30 @@ enum class UiTheme(val key: String, val overlay: Int, val label: Int, val summar
             listeners.toList().forEach { it(theme) }
         }
 
+        private const val KEY_NEON_SCENE = "neon_scene"
+
+        /** The Neon home's background: the painted sunset (true) or the palm photo in night colours (false). */
+        fun neonPainted(context: Context): Boolean =
+            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_NEON_SCENE, null) == "painted"
+
+        fun setNeonPainted(context: Context, painted: Boolean) {
+            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString(KEY_NEON_SCENE, if (painted) "painted" else "photo").apply()
+        }
+
+        /** Runs [onChange] on the main thread when the Neon background is switched. Keep the result to stop it. */
+        fun watchNeonScene(context: Context, onChange: () -> Unit): android.content.SharedPreferences.OnSharedPreferenceChangeListener {
+            val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                if (key == KEY_NEON_SCENE) onChange()
+            }
+            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).registerOnSharedPreferenceChangeListener(listener)
+            return listener
+        }
+
+        fun unwatchNeonScene(context: Context, listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener) {
+            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(listener)
+        }
+
         fun addListener(listener: (UiTheme) -> Unit) { listeners.add(listener) }
         fun removeListener(listener: (UiTheme) -> Unit) { listeners.remove(listener) }
 

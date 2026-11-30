@@ -90,9 +90,12 @@ object ModuleFacts {
         /** The vendor programs and serial lines found, by short name. */
         val found: List<String> get() = files.filterValues { it }.keys.map { it.substringAfterLast('/') }
 
-        /** One technical line for the brackets of the check's text. */
-        fun summary(): String = listOfNotNull(
-            when (daemonListening) {
+        /**
+         * One technical line for the brackets of the check's text. [listening] replaces what the socket
+         * table says when a connection attempt has just answered the question.
+         */
+        fun summary(listening: Boolean? = daemonListening): String = listOfNotNull(
+            when (listening) {
                 true -> "port $DAEMON_PORT listening"
                 false -> "nothing listens on 127.0.0.1:$DAEMON_PORT"
                 null -> "port $DAEMON_PORT unknown (${socketsNote ?: "/proc/net unreadable"})"

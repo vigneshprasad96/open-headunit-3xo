@@ -273,7 +273,8 @@ object WirelessCheck {
                 when (outcome.kind) {
                     ModuleProbeOutcome.Kind.NOT_LISTENING -> {
                         module = Answer.NO
-                        add(Level.FAIL, R.string.cpw_check_module_route, c.getString(R.string.cpw_check_module_unreachable, facts.summary()))
+                        add(Level.FAIL, R.string.cpw_check_module_route,
+                            c.getString(R.string.cpw_check_module_unreachable, facts.summary(listening = false)))
                     }
                     ModuleProbeOutcome.Kind.BUSY -> when {
                         outcome.ownAndroidAuto ->

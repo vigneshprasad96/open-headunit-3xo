@@ -103,7 +103,7 @@ object WirelessCheck {
     private const val ECHO_WAIT_MS = 6_000L
 
     /** How long CarPlay's start is tried through an adapter whose links "connect" at once. */
-    private const val FACADE_WAIT_MS = 10_000L
+    private const val FACADE_WAIT_MS = 12_000L
 
     /** As DiPlay: the iAP2 marker again every second until the iPhone answers. */
     private const val MARKER_RESEND_MS = 1_000L
@@ -403,6 +403,13 @@ object WirelessCheck {
         val topway = runCatching { pm.getPackageInfo("com.tw.bt", 0); true }.getOrDefault(false)
         if (topway) add(Level.INFO, R.string.cpw_check_module, c.getString(R.string.cpw_check_module_info))
 
+        // --- Facts for the next software ways (root, a radio Android does not use, the Wi-Fi chip) ---
+        val unit = runCatching { UnitFacts.collect() }.getOrNull()
+        if (unit != null) {
+            AppLog.i("CarPlay wireless check: unit facts: ${unit.summary()}")
+            add(Level.INFO, R.string.cpw_check_unit, unit.summary())
+        }
+
         // --- Verdict --------------------------------------------------------------------------------
         // Essential rows decide alone; of the two Bluetooth routes, one answering is enough, and only
         // an iPhone's CarPlay answer counts as working. Neither working means USB only.
@@ -491,6 +498,7 @@ object WirelessCheck {
         appendLine(run(context, talkToIphone = false, facts = facts).asText().replaceFirst("Wireless check", "Wireless check (quick)"))
         appendLine("Car's Bluetooth facts:")
         facts.lines().forEach { appendLine("  $it") }
+        appendLine("  unit: ${runCatching { UnitFacts.collect().summary() }.getOrElse { "unreadable (${it.javaClass.simpleName})" }}")
         appendLine("  module address from the daemon: ${ModuleCarPlayRoute.knownAddress() ?: "not read yet"}; " +
             "last CarPlay start through it: ${ModuleCarPlayRoute.lastFailure?.let { "failed ($it)" } ?: "no failure recorded"}; " +
             "last module check: ${ModuleCarPlayRoute.lastProbe?.kind ?: "none in this run of the app"}")

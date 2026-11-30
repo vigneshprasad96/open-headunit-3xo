@@ -101,6 +101,12 @@ object WirelessCheck {
     private const val CONNECT_TIMEOUT_MS = 10_000L
     /** How long the iPhone has to answer the iAP2 marker over Android's Bluetooth. */
     private const val ECHO_WAIT_MS = 6_000L
+
+    /** How long CarPlay's start is tried through an adapter whose links "connect" at once. */
+    private const val FACADE_WAIT_MS = 10_000L
+
+    /** As DiPlay: the iAP2 marker again every second until the iPhone answers. */
+    private const val MARKER_RESEND_MS = 1_000L
     /** The whole check stays within about a minute. */
     private const val TOTAL_BUDGET_MS = 58_000L
     private const val PREFS = "carplay_wireless_check"
@@ -237,8 +243,24 @@ object WirelessCheck {
                         add(Level.FAIL, R.string.cpw_check_link, c.getString(R.string.cpw_check_sockets_missing))
                     }
                     control.connected && control.millis < BluetoothLinkCheck.INSTANT_CONNECT_MILLIS -> {
-                        android = Answer.NO
-                        add(Level.FAIL, R.string.cpw_check_link, c.getString(R.string.cpw_check_link_unreal, control.millis))
+                        // An instant "connect" to a service no phone has: no radio reached the iPhone
+                        // yet. On some units that adapter is a front for the maker's module, which may
+                        // still pass bytes on, so CarPlay's start is tried anyway (as DiPlay's engine
+                        // does: an instant link that delivers bytes counts as real). Found in the car:
+                        // "connects in 27 ms", with the iPhone listed as paired on the Android side.
+                        val facade = iap2Exchange(chosen, FACADE_WAIT_MS)
+                        AppLog.i("CarPlay wireless check: instant link; iAP2 through it: connect ${facade.connected} in " +
+                            "${facade.connectMillis} ms, marker answer ${facade.echoMillis?.let { "in $it ms" } ?: "none"}, " +
+                            "received ${facade.replyBytes} bytes [${facade.reply ?: "-"}] ${facade.error?.let(::describe) ?: ""}")
+                        if (facade.connected && facade.echoMillis != null) {
+                            android = Answer.WORKS
+                            add(Level.OK, R.string.cpw_check_link, c.getString(R.string.cpw_check_link_facade_ok, facade.echoMillis))
+                        } else {
+                            android = Answer.NO
+                            add(Level.FAIL, R.string.cpw_check_link, c.getString(R.string.cpw_check_link_unreal, control.millis) + " " +
+                                c.getString(R.string.cpw_check_link_facade_none, FACADE_WAIT_MS / 1000,
+                                    facade.replyBytes, facade.reply ?: "-"))
+                        }
                     }
                     else -> {
                         val iap2 = iap2Exchange(chosen)
@@ -512,7 +534,13 @@ object WirelessCheck {
      * only "connects" gets no answer, and that is what this tells apart.
      */
     @SuppressLint("MissingPermission")
-    private fun iap2Exchange(device: BluetoothDevice): Exchange {
+    /**
+     * Opens the iPhone's iAP2 channel and sends the iAP2 marker once a second, as DiPlay does, until
+     * the iPhone echoes it or [waitMillis] runs out. Resending matters on units whose Android Bluetooth
+     * is a front for the maker's module: their "connect" returns at once, and a single marker sent
+     * before the module has reached the iPhone would be lost.
+     */
+    private fun iap2Exchange(device: BluetoothDevice, waitMillis: Long = ECHO_WAIT_MS): Exchange {
         val socket: BluetoothSocket = try {
             device.createRfcommSocketToServiceRecord(UUID.fromString(IAP2_IPHONE_UUID))
         } catch (e: Throwable) {
@@ -527,17 +555,31 @@ object WirelessCheck {
                 return Exchange(false, SystemClock.elapsedRealtime() - start, e, guard.fired)
             }
             val connectMillis = SystemClock.elapsedRealtime() - start
-            guard.extend(ECHO_WAIT_MS)
+            guard.extend(waitMillis)
             if (guard.fired) return Exchange(false, connectMillis, null, true)
             val scanner = Iap2Detect.Scanner()
             var echoMillis: Long? = null
             var writeError: Throwable? = null
             val sentAt = SystemClock.elapsedRealtime()
+            val answered = AtomicBoolean(false)
+            var resender: Thread? = null
             try {
                 val output = socket.outputStream
                 output.write(Iap2Detect.MARKER)
                 // Some units refuse the flush ioctl although the bytes are queued (DiPlay #582).
                 try { output.flush() } catch (_: IOException) { }
+                resender = Thread({
+                    while (!answered.get() && !guard.fired) {
+                        try { Thread.sleep(MARKER_RESEND_MS) } catch (_: InterruptedException) { return@Thread }
+                        if (answered.get() || guard.fired) return@Thread
+                        try {
+                            output.write(Iap2Detect.MARKER)
+                            try { output.flush() } catch (_: IOException) { }
+                        } catch (_: Throwable) {
+                            return@Thread
+                        }
+                    }
+                }, "carplay-check-marker").apply { isDaemon = true; start() }
             } catch (e: Throwable) {
                 writeError = e
             }
@@ -559,6 +601,8 @@ object WirelessCheck {
                     // The guard closed the link when the time was up, or the link dropped.
                 }
             }
+            answered.set(true)
+            resender?.interrupt()
             return Exchange(true, connectMillis, null, false, echoMillis, scanner.firstHex(16), scanner.total, writeError)
         } finally {
             guard.stop()

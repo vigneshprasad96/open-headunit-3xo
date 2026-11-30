@@ -65,6 +65,32 @@ object CarPlaySession {
         AppLog.i("CarPlay: music offered at $rate Hz (unit output ${native ?: "?"} Hz, match=${matchUnitSampleRate(context)})")
     }
 
+    private const val KEY_CLOCK_TRIM = "music_clock_trim"
+
+    /**
+     * CarPlay music keeps the head unit's audio clock in step with the iPhone's by trimming the playback
+     * rate, learning this unit's drift (a hardware constant) as it plays. That used to start from zero at
+     * every app start, so on this unit wired CarPlay music sounded rough for the first minutes of each
+     * drive (the owner's report) while it re-learned. Kept here between drives: saved at most every 30 s
+     * while it moves, read back at start.
+     */
+    private fun keepClockTrim(app: Context) {
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val saved = prefs.getFloat(KEY_CLOCK_TRIM, 0f).toDouble()
+        com.shilapi.xcertplay.OpenHeadunitFlags.savedClockTrim = saved
+        AppLog.i("CarPlay: music clock trim starts at ${"%.4f".format(saved * 100)} % (learned on earlier drives)")
+        var lastSaved = saved
+        var lastSavedAt = 0L
+        com.shilapi.xcertplay.OpenHeadunitFlags.onClockTrimLearned = { trim ->
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (kotlin.math.abs(trim - lastSaved) >= 0.0002 && now - lastSavedAt >= 30_000L) {
+                lastSaved = trim
+                lastSavedAt = now
+                prefs.edit().putFloat(KEY_CLOCK_TRIM, trim.toFloat()).apply()
+            }
+        }
+    }
+
     private val _active = MutableStateFlow(false)
 
     /**
@@ -91,6 +117,7 @@ object CarPlaySession {
         CarPlayUnplugWatcher.install(app)
         CarPlayWireless.install(app)
         applySampleRate(app)
+        keepClockTrim(app)
         OpenHeadunitBridge.extraReport = { ctx ->
             listOf(
                 runCatching { com.andrerinas.openheadunit.utils.AudioOutputInfo.summary(ctx) }.getOrElse { "Audio output: ${it.javaClass.simpleName}" },

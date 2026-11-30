@@ -42,6 +42,16 @@ object OpenHeadunitFlags {
     @Volatile var entertainmentSampleRate: Int = 48000
 
     /**
+     * The music clock trim ([com.shilapi.xcertplay.media.MediaClockTrim]) learned in an earlier app start:
+     * the head unit's audio clock drift, a hardware constant. Set by the host before CarPlay starts; 0 when
+     * none was learned yet. Without it every drive re-learned from zero and music sounded rough at first.
+     */
+    @Volatile var savedClockTrim: Double = 0.0
+
+    /** Called on the audio thread whenever the music clock trim moves, so the host can keep it. */
+    @Volatile var onClockTrimLearned: ((Double) -> Unit)? = null
+
+    /**
      * Wireless CarPlay's Bluetooth start through the head unit's own Bluetooth module instead of
      * Android's Bluetooth, for units where apps cannot reach the module (TopWay and other gocsdk
      * units) and Android's own Bluetooth cannot reach the iPhone. Set by the host when the driver

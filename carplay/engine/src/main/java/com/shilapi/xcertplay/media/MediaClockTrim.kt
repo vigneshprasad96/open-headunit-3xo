@@ -1,5 +1,6 @@
 package com.shilapi.xcertplay.media
 
+import com.shilapi.xcertplay.OpenHeadunitFlags
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.roundToInt
@@ -147,7 +148,22 @@ internal class MediaClockTrim(
         const val MEASURE_HALF_NS = 1_500_000_000L
         const val HALVES_AGREE_SECONDS = 0.2
 
-        /** The drift the last music stream settled on. Each process plays to one head unit. */
-        @Volatile var learnedTrim = 0.0
+        /**
+         * The drift the last music stream settled on. Each process plays to one head unit.
+         *
+         * Open Headunit: being a hardware constant, it is also kept between app starts. The host hands
+         * the saved value in ([OpenHeadunitFlags.savedClockTrim]) and keeps every new one
+         * ([OpenHeadunitFlags.onClockTrimLearned]). Without that each drive started from zero, and on
+         * a 3XO's T3 unit wired CarPlay music sounded rough for the first minutes while it re-learned.
+         */
+        @Volatile private var learnedInProcess: Double? = null
+        var learnedTrim: Double
+            get() = learnedInProcess
+                ?: OpenHeadunitFlags.savedClockTrim.takeIf { it.isFinite() }?.coerceIn(-MAX_TRIM, MAX_TRIM)
+                ?: 0.0
+            set(value) {
+                learnedInProcess = value
+                runCatching { OpenHeadunitFlags.onClockTrimLearned?.invoke(value) }
+            }
     }
 }

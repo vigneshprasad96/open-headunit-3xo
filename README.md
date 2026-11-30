@@ -338,7 +338,7 @@ From then on CarPlay starts by itself when the iPhone connects to the car (**Sta
 except in the two minutes after a CarPlay session ended (tap the tile then).
 Plugging the iPhone in switches to USB; unplugging it goes back to wireless while it is still in the
 car. While CarPlay runs, the car's Bluetooth lets go of the iPhone so calls come through CarPlay, and
-takes it back afterwards.
+takes it back afterwards (not on the **Car's Bluetooth** route, where that link carries CarPlay).
 
 **Wi-Fi.** These units usually have 2.4 GHz Wi-Fi only. CarPlay works over it but the picture and
 sound may stutter; lower **Frame rate** or raise **Music buffer (wireless)** if they do.

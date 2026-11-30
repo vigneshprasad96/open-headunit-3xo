@@ -2,11 +2,11 @@
 <!-- Wireless Apple CarPlay: "Check this head unit", the parts about which Bluetooth reaches the iPhone.
      Plain words for the driver first; technical details only in the brackets at the end. -->
 <resources>
-    <string name="cpw_check_step_android">Testing Android Bluetooth with %1$s…</string>
+    <string name="cpw_check_step_android">Testing the head unit\'s own Bluetooth with %1$s…</string>
     <string name="cpw_check_step_module">Testing the car\'s Bluetooth…</string>
 
-    <string name="cpw_check_link_silent">No. Android Bluetooth connects, but nothing reaches the iPhone, so wireless CarPlay cannot start over it. The car\'s Bluetooth row below is the other way. (connected in %1$d ms; no answer within %2$d s; CarPlay start %3$s)</string>
-    <string name="cpw_check_link_wrong_reply">No. The iPhone answered, but not with CarPlay data, so wireless CarPlay cannot start over Android Bluetooth. (first bytes: %1$s)</string>
+    <string name="cpw_check_link_silent">No. The head unit\'s own Bluetooth connects, but nothing reaches the iPhone, so wireless CarPlay cannot start over it. The car\'s Bluetooth row below is the other way. (connected in %1$d ms; no answer within %2$d s; CarPlay start %3$s)</string>
+    <string name="cpw_check_link_wrong_reply">No. The iPhone answered, but not with CarPlay data, so wireless CarPlay cannot start over the head unit\'s own Bluetooth. (first bytes: %1$s)</string>
 
     <string name="cpw_check_module_the_phone">The phone</string>
     <string name="cpw_check_module_not_tested">Not tested in the quick check. (%1$s)</string>
@@ -15,9 +15,9 @@
     <string name="cpw_check_module_no_phone">No phone is connected to the car\'s Bluetooth. Connect the iPhone to the car\'s Bluetooth as for calls, keep it unlocked, then check again. (%1$s)</string>
     <string name="cpw_check_module_no_carplay">No. %1$s is connected to the car\'s Bluetooth, but no CarPlay data comes back through it, so wireless CarPlay cannot start that way. (%2$s)</string>
 
-    <string name="cpw_check_verdict_both">Wireless CarPlay can work on this head unit, over Android Bluetooth and over the car\'s Bluetooth.</string>
-    <string name="cpw_check_verdict_android_left">Not proven yet. The car\'s Bluetooth cannot start CarPlay on this head unit, so Android Bluetooth is the only way: do what the rows marked ! say, then check again with the iPhone near and unlocked.</string>
-    <string name="cpw_check_verdict_module_left">Not proven yet. Android Bluetooth cannot reach the iPhone on this head unit, so the car\'s Bluetooth is the only way: do what its row marked ! says, then check again with the iPhone near and unlocked.</string>
-    <string name="cpw_check_route_android_chosen">Android Bluetooth (already chosen in Bluetooth for CarPlay)</string>
+    <string name="cpw_check_verdict_both">Wireless CarPlay can work on this head unit, over its own Bluetooth and over the car\'s Bluetooth.</string>
+    <string name="cpw_check_verdict_android_left">Not proven yet. The car\'s Bluetooth cannot start CarPlay on this head unit, so the head unit\'s own Bluetooth is the only way: do what the rows marked ! say, then check again with the iPhone near and unlocked.</string>
+    <string name="cpw_check_verdict_module_left">Not proven yet. The head unit\'s own Bluetooth cannot reach the iPhone, so the car\'s Bluetooth is the only way: do what its row marked ! says, then check again with the iPhone near and unlocked.</string>
+    <string name="cpw_check_route_android_chosen">the head unit\'s own Bluetooth (already chosen in Bluetooth for CarPlay)</string>
     <string name="cpw_check_route_module_chosen">the car\'s Bluetooth (already chosen in Bluetooth for CarPlay)</string>
 </resources>

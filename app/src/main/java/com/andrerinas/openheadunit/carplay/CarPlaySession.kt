@@ -128,7 +128,10 @@ object CarPlaySession {
         OpenHeadunitBridge.onSessionChanged = { running ->
             when {
                 !running -> {
-                    if (_active.value) AppLog.i("CarPlay: session ended")
+                    if (_active.value) {
+                        AppLog.i("CarPlay: session ended")
+                        CarPlayWireless.onSessionEnded()
+                    }
                     _active.value = false
                     CarPlayTopwayKeys.onSessionChanged(false)
                     carLeaves(bluetooth)
@@ -154,6 +157,7 @@ object CarPlaySession {
                 handoffPending = false
                 if (joinedWireless) {
                     AppLog.i("CarPlay: session ended (wireless: the iPhone stopped projecting)")
+                    CarPlayWireless.onSessionEnded()
                     _active.value = false
                     carLeaves(bluetooth)
                 }

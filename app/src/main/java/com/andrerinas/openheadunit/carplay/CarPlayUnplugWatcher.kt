@@ -37,12 +37,14 @@ object CarPlayUnplugWatcher {
             AppLog.i("CarPlay: the iPhone came back on USB; CarPlay carries on")
             return@Runnable
         }
-        if (!OpenHeadunitBridge.screenOpen() && !OpenHeadunitBridge.sessionActive() && !CarPlaySession.active.value) {
-            CarPlayWireless.resumeAfterUnplug(context)
-            return@Runnable
-        }
+        // Wireless first: a wireless start still connecting is not "active" yet (the car joins at
+        // projection), and it must not be taken for a finished USB session.
         if (OpenHeadunitBridge.sessionWireless()) {
             AppLog.i("CarPlay: an iPhone left USB; wireless CarPlay carries on")
+            return@Runnable
+        }
+        if (!OpenHeadunitBridge.screenOpen() && !OpenHeadunitBridge.sessionActive() && !CarPlaySession.active.value) {
+            CarPlayWireless.resumeAfterUnplug(context)
             return@Runnable
         }
         AppLog.i("CarPlay: iPhone unplugged, ending CarPlay")

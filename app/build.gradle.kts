@@ -110,8 +110,8 @@ android {
         // 24: the CarPlay modules (DiPlay) and Compose need Android 7.0. The car runs Android 8.1.
         minSdk = 24
         targetSdk = 36
-        versionCode = 130
-        versionName = "2.2.1-3xo"
+        versionCode = 131
+        versionName = "2.2.2-3xo"
         setProperty("archivesBaseName", "${applicationId}_${versionName}")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         multiDexEnabled = true
@@ -244,6 +244,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_1_8
     }
 
+    // ThemedHomeInflateTest inflates the home layouts with the app's real resources (Robolectric).
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all { it.maxHeapSize = "2g" }
+        }
+    }
+
     applicationVariants.all {
         val variant = this
         variant.outputs
@@ -283,6 +291,8 @@ dependencies {
     testImplementation("org.mockito.kotlin:mockito-kotlin:4.1.0")
     // Inline mocks exercise the final Android transport classes on JDK 21.
     testImplementation("org.mockito:mockito-core:5.14.2")
+    // The real Android 10 framework on the PC: layouts and drawables fail here as on the head unit.
+    testImplementation("org.robolectric:robolectric:4.18.1")
 
     implementation(project(":contract"))
 

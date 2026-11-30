@@ -37,10 +37,17 @@ object SynthwaveScene {
     class Pair(val width: Int, val height: Int, val glass: Boolean, val sharp: Bitmap, val blurred: Bitmap, val aurora: Boolean = false)
 
     private var cached: Pair? = null
+    /** The Neon home's graded scene, kept apart so the other screens do not decode the photo again. */
+    private var cachedNeon: Pair? = null
 
-    /** Main thread. [aurora] paints the Aurora look's night sky instead (it counts as [glass] elsewhere). */
-    fun get(resources: Resources, width: Int, height: Int, glass: Boolean = false, aurora: Boolean = false): Pair {
-        cached?.let { if (it.width == width && it.height == height && it.glass == glass && it.aurora == aurora) return it }
+    /**
+     * Main thread. [aurora] paints the Aurora look's night sky instead (it counts as [glass] elsewhere).
+     * [neon] gives the Synthwave scene the Neon home's night grade ([neonGrade]).
+     */
+    fun get(resources: Resources, width: Int, height: Int, glass: Boolean = false, aurora: Boolean = false, neon: Boolean = false): Pair {
+        val night = neon && !glass && !aurora
+        val last = if (night) cachedNeon else cached
+        last?.let { if (it.width == width && it.height == height && it.glass == glass && it.aurora == aurora) return it }
         val density = resources.displayMetrics.density
         val sharp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(sharp)
@@ -49,10 +56,26 @@ object SynthwaveScene {
             glass -> paintAmbient(canvas, width, height)
             !paintPhoto(resources, canvas, width, height) -> paint(canvas, width, height)
         }
+        if (night) neonGrade(canvas, width, height)
         // A quarter-size copy blurred with three box passes: close to the mock's 22px backdrop blur.
         val small = Bitmap.createScaledBitmap(sharp, (width / 4).coerceAtLeast(1), (height / 4).coerceAtLeast(1), true)
         boxBlur(small, radius = (5 * density).toInt().coerceAtLeast(2), passes = 3)
-        return Pair(width, height, glass, sharp, small, aurora).also { cached = it }
+        return Pair(width, height, glass, sharp, small, aurora).also { if (night) cachedNeon = it else cached = it }
+    }
+
+    /**
+     * The Neon home's night grade (approved mock "3 - Neon"): the scene multiplied by a ramp from deep
+     * indigo at the top through magenta to the warm horizon and a dark purple foot, so the light palm
+     * photo takes the mock's night palette and the neon outlines and chrome type stand out on it.
+     * Painted once into the cached bitmap, in software, where every blend mode draws on every Android.
+     */
+    private fun neonGrade(canvas: Canvas, width: Int, height: Int) {
+        val paint = Paint(Paint.DITHER_FLAG)
+        paint.shader = LinearGradient(0f, 0f, 0f, height.toFloat(),
+            intArrayOf(0xFF2B1650.toInt(), 0xFF8A4A9E.toInt(), 0xFFF0B8D0.toInt(), 0xFFC08AB8.toInt(), 0xFF3A2060.toInt()),
+            floatArrayOf(0f, 0.35f, 0.62f, 0.78f, 1f), Shader.TileMode.CLAMP)
+        paint.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.MULTIPLY)
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
     }
 
     /**

@@ -34,6 +34,10 @@ class SynthwaveBackdropView @JvmOverloads constructor(
     var fullBlur = false
         set(value) { field = value; invalidate() }
 
+    /** The Neon home's night-graded scene (SynthwaveScene.neonGrade) instead of the plain one. */
+    var neonGrade = false
+        set(value) { field = value; invalidate() }
+
     private val density = resources.displayMetrics.density
     private val glass = UiTheme.isGlass(context)
     private val aurora = UiTheme.isAurora(context)
@@ -65,6 +69,61 @@ class SynthwaveBackdropView @JvmOverloads constructor(
         invalidate()
     }
 
+    /** No frosted glass under any card any more: the Neon home's cards show the scene itself. */
+    fun clearFrost() {
+        frosted.clear()
+        frostRects.clear()
+        invalidate()
+    }
+
+    /** One colour of a [glow]: [blur] as in CSS box-shadow (px), [color] with its alpha. */
+    class GlowLayer(val color: Int, val blur: Float)
+
+    private class Glow(val corner: Float, val layers: List<GlowLayer>) {
+        /** How far the halo reaches past the view: 1.5 x the widest blur (3 sigma). */
+        val margin = kotlin.math.ceil(layers.maxOf { it.blur } * 1.5f).toInt()
+        var bitmap: android.graphics.Bitmap? = null
+    }
+
+    private val glowing = LinkedHashMap<View, Glow>()
+    private val glowRects = HashMap<View, RectF>()
+    private val glowPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+
+    /**
+     * A neon halo round [view] from now on, like CSS box-shadow: [layers] blurred around its rounded
+     * outline ([corner]; a large value makes a pill), nothing under the view itself. Painted once per
+     * size into a bitmap on a software canvas, where a blur draws on every Android version.
+     */
+    fun glow(view: View, corner: Float, vararg layers: GlowLayer) {
+        // No recycle() of a replaced halo: a frame on the render thread may still draw it; GC frees it.
+        glowing[view] = Glow(corner, layers.toList())
+        updateFrostRects()
+        invalidate()
+    }
+
+    private fun glowBitmap(glow: Glow, width: Int, height: Int): android.graphics.Bitmap? {
+        if (width <= 0 || height <= 0) return null
+        val m = glow.margin
+        glow.bitmap?.let { if (it.width == width + 2 * m && it.height == height + 2 * m) return it }
+        val bitmap = android.graphics.Bitmap.createBitmap(width + 2 * m, height + 2 * m, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val rect = RectF(m.toFloat(), m.toFloat(), (m + width).toFloat(), (m + height).toFloat())
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        // CSS lists the top shadow first; paint from the bottom one up. CSS blur b = Gaussian sigma b/2.
+        for (layer in glow.layers.asReversed()) {
+            paint.color = layer.color
+            val sigma = layer.blur / 2f
+            paint.maskFilter = android.graphics.BlurMaskFilter(
+                ((sigma - 0.5f) / 0.57735f).coerceAtLeast(0.5f), android.graphics.BlurMaskFilter.Blur.NORMAL)
+            canvas.drawRoundRect(rect, glow.corner, glow.corner, paint)
+        }
+        paint.maskFilter = null
+        paint.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+        canvas.drawRoundRect(rect, glow.corner, glow.corner, paint)
+        glow.bitmap = bitmap
+        return bitmap
+    }
+
     override fun isOpaque(): Boolean = true
 
     override fun onAttachedToWindow() {
@@ -89,20 +148,27 @@ class SynthwaveBackdropView @JvmOverloads constructor(
         return null
     }
 
-    /** Where each card sits over this view now. True when any moved, appeared or went away. */
+    /** Where each frosted card and glowing view sits over this view now. True when any moved, appeared or went away. */
     private fun updateFrostRects(): Boolean {
-        if (frosted.isEmpty()) return false
+        if (frosted.isEmpty() && glowing.isEmpty()) return false
         getLocationInWindow(myLocation)
+        val frostMoved = place(frosted, frostRects)
+        val glowMoved = place(glowing.keys, glowRects)
+        return frostMoved || glowMoved
+    }
+
+    /** Records in [rects] where each of [views] sits over this view (after getLocationInWindow(myLocation)). */
+    private fun place(views: Collection<View>, rects: HashMap<View, RectF>): Boolean {
         var changed = false
-        for (card in frosted) {
+        for (card in views) {
             if (!card.isShown || card.width == 0) {
-                if (frostRects.remove(card) != null) changed = true
+                if (rects.remove(card) != null) changed = true
                 continue
             }
             card.getLocationInWindow(itsLocation)
             val left = (itsLocation[0] - myLocation[0]).toFloat()
             val top = (itsLocation[1] - myLocation[1]).toFloat()
-            val rect = frostRects.getOrPut(card) { changed = true; RectF() }
+            val rect = rects.getOrPut(card) { changed = true; RectF() }
             if (rect.left != left || rect.top != top || rect.width() != card.width.toFloat() ||
                 rect.height() != card.height.toFloat()) {
                 rect.set(left, top, left + card.width, top + card.height)
@@ -114,7 +180,7 @@ class SynthwaveBackdropView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         if (width == 0 || height == 0) return
-        val scene = SynthwaveScene.get(resources, width, height, glass, aurora)
+        val scene = SynthwaveScene.get(resources, width, height, glass, aurora, neonGrade)
         dst.set(0, 0, width, height)
         src.set(0, 0, scene.blurred.width, scene.blurred.height)
         if (fullBlur) {
@@ -122,6 +188,11 @@ class SynthwaveBackdropView @JvmOverloads constructor(
             return
         }
         canvas.drawBitmap(scene.sharp, 0f, 0f, scenePaint)
+        for ((view, glow) in glowing) {
+            val rect = glowRects[view] ?: continue
+            val bitmap = glowBitmap(glow, rect.width().toInt(), rect.height().toInt()) ?: continue
+            canvas.drawBitmap(bitmap, rect.left - glow.margin, rect.top - glow.margin, glowPaint)
+        }
         for (rect in frostRects.values) {
             canvas.save()
             clip.reset()

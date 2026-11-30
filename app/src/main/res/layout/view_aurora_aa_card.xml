@@ -27,9 +27,12 @@
         android:paddingLeft="20dp"
         android:paddingRight="16dp">
 
+        <!-- HomeUiHelper replaces home_primary_content's gravity with CENTER_HORIZONTAL at run time,
+             so each child centres itself vertically (it sat at the top of the tile on the unit). -->
         <FrameLayout
             android:layout_width="60dp"
-            android:layout_height="60dp">
+            android:layout_height="60dp"
+            android:layout_gravity="center_vertical">
             <View
                 android:id="@+id/tv_aa_ring"
                 android:layout_width="match_parent"
@@ -69,6 +72,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:layout_gravity="center_vertical"
             android:layout_marginLeft="16dp"
             android:orientation="vertical">
 
@@ -169,6 +173,7 @@
             android:id="@+id/home_primary_actions"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
             android:orientation="horizontal">
             <TextView
                 android:id="@+id/home_primary_action"
@@ -195,6 +200,7 @@
         <ImageView
             android:layout_width="16dp"
             android:layout_height="16dp"
+            android:layout_gravity="center_vertical"
             android:layout_marginLeft="6dp"
             android:rotation="180"
             android:importantForAccessibility="no"

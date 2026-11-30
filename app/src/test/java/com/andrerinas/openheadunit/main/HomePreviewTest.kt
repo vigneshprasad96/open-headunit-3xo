@@ -1,0 +1,102 @@
+package com.andrerinas.openheadunit.main
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
+import com.andrerinas.openheadunit.App
+import com.andrerinas.openheadunit.main.theme.UiTheme
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.nio.ByteBuffer
+import java.time.Duration
+import java.util.zip.CRC32
+import java.util.zip.DeflaterOutputStream
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Pictures of the home screens as the head unit draws them (Android's own renderer, the app's fonts,
+ * 1280x480 at mdpi), written to app/build/home-previews/. They show layout and drawing changes on the
+ * PC before a build goes to the car; the unit's panel shows colours a little flatter than a laptop.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(
+    sdk = [29],
+    application = App::class,
+    shadows = [ThemedHomeInflateTest.ShadowApp::class],
+    qualifiers = "w1280dp-h480dp-land-mdpi",
+)
+@ConscryptMode(ConscryptMode.Mode.OFF)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class HomePreviewTest {
+
+    @Test
+    fun neon() = shoot(UiTheme.SYNTHWAVE, "neon")
+
+    @Test
+    fun aurora() = shoot(UiTheme.AURORA, "aurora")
+
+    private fun shoot(look: UiTheme, name: String) {
+        val app = RuntimeEnvironment.getApplication()
+        UiTheme.set(app, look)
+        // As in the car: wireless CarPlay set up with the driver's iPhone chosen ("@vp ready").
+        com.shilapi.xcertplay.CarPlaySettings.setWireless(app, true)
+        com.shilapi.xcertplay.CarPlaySettings.setIphone(app, "00:11:22:33:44:55", "@vp")
+        val controller = Robolectric.buildActivity(ThemedHomeInflateTest.Host::class.java)
+        controller.get().overlay = look.overlay
+        val activity = controller.setup().get()
+        val home = HomeFragment()
+        activity.supportFragmentManager.beginTransaction().add(android.R.id.content, home).commitNow()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
+        val view = home.requireView()
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        val out = File("build/home-previews/$name.png").absoluteFile
+        out.parentFile.mkdirs()
+        writePng(bitmap, out)
+        println("Home preview: $out (${bitmap.width}x${bitmap.height})")
+        controller.pause().stop().destroy()
+    }
+
+    /** A plain RGBA PNG (unit tests compile against android.jar, so there is no ImageIO). */
+    private fun writePng(bitmap: Bitmap, out: File) {
+        val w = bitmap.width
+        val h = bitmap.height
+        val pixels = IntArray(w * h)
+        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+        val raw = ByteArrayOutputStream(h * (1 + w * 4))
+        for (y in 0 until h) {
+            raw.write(0)
+            for (x in 0 until w) {
+                val p = pixels[y * w + x]
+                raw.write(p shr 16 and 0xFF)
+                raw.write(p shr 8 and 0xFF)
+                raw.write(p and 0xFF)
+                raw.write(p ushr 24)
+            }
+        }
+        val idat = ByteArrayOutputStream().also { DeflaterOutputStream(it).use { z -> z.write(raw.toByteArray()) } }.toByteArray()
+        DataOutputStream(FileOutputStream(out)).use { png ->
+            png.write(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A))
+            fun chunk(type: String, data: ByteArray) {
+                val name = type.toByteArray(Charsets.US_ASCII)
+                png.writeInt(data.size)
+                png.write(name)
+                png.write(data)
+                png.writeInt(CRC32().apply { update(name); update(data) }.value.toInt())
+            }
+            chunk("IHDR", ByteBuffer.allocate(13).putInt(w).putInt(h).put(8).put(6).put(0).put(0).put(0).array())
+            chunk("IDAT", idat)
+            chunk("IEND", ByteArray(0))
+        }
+    }
+}

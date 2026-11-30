@@ -14,6 +14,7 @@ import android.graphics.drawable.Drawable
 import android.view.View
 import android.widget.TextView
 import com.andrerinas.openheadunit.R
+import com.andrerinas.openheadunit.main.synthwave.SynthwaveBackdropView
 import java.util.Calendar
 
 /**
@@ -42,6 +43,27 @@ object NeonDecor {
                 background = NeonCardDrawable(density)
                 setTag(R.id.neon_keep_background, true)
             }
+        }
+        // The mock's cards show the scene itself under their dark tint, not the other looks' frosted
+        // glass (blurred and saturated, it turned them a pale haze on the unit), each with a halo:
+        // box-shadow 0 0 18px pink 35%, 0 0 36px cyan 15%. Open CarPlay and the rail's CarPlay icon glow pink.
+        root.findViewById<SynthwaveBackdropView>(R.id.bento_backdrop)?.let { backdrop ->
+            backdrop.neonGrade = true
+            backdrop.clearFrost()
+            val pink = SynthwaveBackdropView.GlowLayer(0x59FF2E88, 18 * density)
+            val cyan = SynthwaveBackdropView.GlowLayer(0x263BE8FF, 36 * density)
+            CARDS.forEach { id -> root.findViewById<View>(id)?.let { backdrop.glow(it, 20 * density, pink, cyan) } }
+            root.findViewById<View>(R.id.neon_open_carplay)?.let {
+                backdrop.glow(it, 999 * density, SynthwaveBackdropView.GlowLayer(0x99FF2E88.toInt(), 18 * density))
+            }
+            root.findViewById<View>(R.id.neon_rail_carplay)?.let {
+                backdrop.glow(it, 14 * density, SynthwaveBackdropView.GlowLayer(0xB3FF2E88.toInt(), 16 * density))
+            }
+        }
+        // The rail's CarPlay status is two short lines under the time, not Aurora's boxed chip.
+        root.findViewById<View>(R.id.bento_status_carplay)?.apply {
+            background = null
+            setTag(R.id.neon_keep_background, true)
         }
         // The Android Auto pill: its glass back (HomeUiHelper painted the theme's card over it already).
         root.findViewById<View>(R.id.home_primary_card)?.apply {
@@ -82,21 +104,28 @@ object NeonDecor {
     }
 }
 
-/** A Neon card: a dark see-through fill under a cyan, violet and hot-pink outline with a soft glow. */
+/**
+ * A Neon card: the mock's dark see-through fill (rgba(10,4,22,.38)) under a cyan, violet and hot-pink
+ * outline. Its halo is drawn behind it by SynthwaveBackdropView.glow (a drawable cannot paint outside
+ * its view).
+ */
 class NeonCardDrawable(density: Float) : Drawable() {
 
     private val radius = 20f * density
     private val edgeWidth = 1.6f * density
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x730A0416 }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = FILL }
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = edgeWidth }
-    private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 7f * density; alpha = 46 }
     private val rect = RectF()
+
+    private companion object {
+        const val FILL = 0x610A0416
+        const val FILL_ALPHA = 0x61
+    }
 
     override fun onBoundsChange(bounds: Rect) {
         rect.set(bounds)
         rect.inset(edgeWidth / 2f, edgeWidth / 2f)
         edge.shader = gradient(bounds)
-        glow.shader = gradient(bounds)
     }
 
     private fun gradient(b: Rect) = LinearGradient(
@@ -108,12 +137,11 @@ class NeonCardDrawable(density: Float) : Drawable() {
 
     override fun draw(canvas: Canvas) {
         canvas.drawRoundRect(rect, radius, radius, fill)
-        canvas.drawRoundRect(rect, radius, radius, glow)
         canvas.drawRoundRect(rect, radius, radius, edge)
     }
 
     override fun setAlpha(alpha: Int) {
-        fill.alpha = alpha * 0x73 / 255
+        fill.alpha = alpha * FILL_ALPHA / 255
         edge.alpha = alpha
         invalidateSelf()
     }
@@ -121,7 +149,6 @@ class NeonCardDrawable(density: Float) : Drawable() {
     override fun setColorFilter(colorFilter: ColorFilter?) {
         fill.colorFilter = colorFilter
         edge.colorFilter = colorFilter
-        glow.colorFilter = colorFilter
         invalidateSelf()
     }
 

@@ -118,7 +118,10 @@ object CarPlayHomeCard {
             return
         }
         chip.visibility = View.VISIBLE
-        chip.setBackgroundResource(if (live) R.drawable.au_chip_accent_bg else R.drawable.au_chip_bg)
+        // The Neon home's rail shows the status as plain lines (NeonDecor marks it), not a boxed chip.
+        if (chip.getTag(R.id.neon_keep_background) != true) {
+            chip.setBackgroundResource(if (live) R.drawable.au_chip_accent_bg else R.drawable.au_chip_bg)
+        }
         val color = ContextCompat.getColor(context, if (live) R.color.au_accent else R.color.au_text_2)
         text?.setText(label)
         text?.setTextColor(color)

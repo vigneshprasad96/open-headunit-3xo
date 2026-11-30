@@ -4,6 +4,10 @@
     view_tv_aa_card (and so of view_home_primary_card), so HomeFragment's connection logic, countdown
     and status keep driving it unchanged; the "tv" tag has HomeUiHelper.paintTvCard paint it. The
     whole tile is the button. aurora_aa_hint shows while nothing is connected (paintTvCard).
+
+    A 48dp pill like Open CarPlay beside it, its logo and lines centred as one group. HomeUiHelper sets
+    home_primary_content's gravity to CENTER_HORIZONTAL at run time (dropping center_vertical), so every
+    child centres itself vertically with its own layout_gravity.
 -->
 <FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
@@ -11,6 +15,7 @@
     android:id="@+id/home_primary_card"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:minHeight="48dp"
     android:background="@drawable/neon_pill_ghost"
     android:tag="tv"
     android:foreground="?attr/uiCardPress"
@@ -23,13 +28,14 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:paddingLeft="8dp"
+        android:gravity="center"
+        android:paddingLeft="12dp"
         android:paddingRight="12dp">
 
         <FrameLayout
-            android:layout_width="40dp"
-            android:layout_height="40dp">
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_gravity="center_vertical">
             <View
                 android:id="@+id/tv_aa_ring"
                 android:layout_width="match_parent"
@@ -47,8 +53,8 @@
                 android:layout_height="match_parent">
                 <ImageView
                     android:id="@+id/tv_aa_icon"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
                     android:layout_gravity="center"
                     android:importantForAccessibility="no"
                     app:srcCompat="@drawable/sw_ic_android_auto"
@@ -60,20 +66,22 @@
                     android:layout_height="match_parent"
                     android:gravity="center"
                     android:textColor="?attr/uiHighlight"
-                    android:textSize="20sp"
+                    android:textSize="16sp"
                     android:visibility="gone" />
             </FrameLayout>
         </FrameLayout>
 
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
+            android:layout_gravity="center_vertical"
             android:layout_marginLeft="10dp"
             android:orientation="vertical">
 
+            <!-- wrap_content lines: a match_parent child does not count towards a wrap_content
+                 column's width, so "Android Auto" was cut to the width of the hint under it. -->
             <LinearLayout
-                android:layout_width="match_parent"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical">
@@ -114,7 +122,6 @@
             <TextView
                 android:id="@+id/home_primary_title"
                 style="@style/SwText"
-                android:layout_width="match_parent"
                 android:layout_marginTop="3dp"
                 android:ellipsize="end"
                 android:fontFamily="@font/inter_semibold"
@@ -124,7 +131,6 @@
             <TextView
                 android:id="@+id/home_primary_subtitle"
                 style="@style/SwText"
-                android:layout_width="match_parent"
                 android:layout_marginTop="1dp"
                 android:ellipsize="end"
                 android:fontFamily="@font/inter_medium"
@@ -134,7 +140,6 @@
             <TextView
                 android:id="@+id/home_primary_detail"
                 style="@style/SwText"
-                android:layout_width="match_parent"
                 android:ellipsize="end"
                 android:textColor="@color/au_text_3"
                 android:textSize="12sp"
@@ -169,6 +174,8 @@
             android:id="@+id/home_primary_actions"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:layout_marginLeft="8dp"
             android:orientation="horizontal">
             <TextView
                 android:id="@+id/home_primary_action"
@@ -191,15 +198,6 @@
                 android:textSize="14sp"
                 android:visibility="gone" />
         </LinearLayout>
-
-        <ImageView
-            android:layout_width="16dp"
-            android:layout_height="16dp"
-            android:layout_marginLeft="6dp"
-            android:rotation="180"
-            android:importantForAccessibility="no"
-            app:srcCompat="@drawable/sw_ic_chevron_left_small"
-            app:tint="@color/au_text_3" />
     </LinearLayout>
 
     <!-- Painted and hidden by the shared helpers; this tile shows its own logo and no panel. -->

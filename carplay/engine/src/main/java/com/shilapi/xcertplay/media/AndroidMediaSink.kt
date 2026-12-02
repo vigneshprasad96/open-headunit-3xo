@@ -2469,14 +2469,39 @@ private class AudioRenderer(
                 }
             }
             echoReference?.let { reference ->
-                val pending = if (playbackStarted) {
-                    totalWrittenFrames - (track.playbackHeadPosition.toLong() and 0xffffffffL)
-                } else {
-                    null
-                }
+                val pending = if (playbackStarted) echoPendingFrames(track) else null
                 reference.append(data, offset + written - count, count, pcmChannels, pending, System.nanoTime())
             }
         }
+    }
+
+    private val echoTimestamp = android.media.AudioTimestamp()
+    private var echoLatencyLogged = false
+
+    /**
+     * Open Headunit: the call audio still ahead of the speaker, for the echo canceller's clock. The
+     * playback head counts what the mixer took, not what the speaker played; on a TopWay unit the
+     * output then runs in 62 ms periods, so the echo came later than the canceller looked and the far
+     * end heard a delayed echo. The track's timestamp is what the output presented; the head is the
+     * fallback when it is missing or implausible.
+     */
+    private fun echoPendingFrames(track: AudioTrack): Long {
+        val head = track.playbackHeadPosition.toLong() and 0xffffffffL
+        val headPending = totalWrittenFrames - head
+        val rate = track.sampleRate.toLong().takeIf { it > 0 } ?: return headPending
+        val now = System.nanoTime()
+        if (!runCatching { track.getTimestamp(echoTimestamp) }.getOrDefault(false) || echoTimestamp.nanoTime <= 0L) {
+            return headPending
+        }
+        val presented = echoTimestamp.framePosition + (now - echoTimestamp.nanoTime) * rate / 1_000_000_000L
+        val behindHead = head - presented
+        if (behindHead < 0L || behindHead > rate / 2) return headPending
+        if (!echoLatencyLogged) {
+            echoLatencyLogged = true
+            Log.i(TAG, "call echo reference: the speaker plays ${behindHead * 1000 / rate} ms after the playback head " +
+                "(output timestamp); head-only pending=${headPending * 1000 / rate} ms")
+        }
+        return (totalWrittenFrames - presented).coerceAtLeast(0L)
     }
 
     private fun startPlayback(track: AudioTrack) {

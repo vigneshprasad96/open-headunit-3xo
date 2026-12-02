@@ -361,6 +361,7 @@ internal class MicrophoneUplink(
                                 canceller = null
                             }
                         }
+                        MicrophoneGain.apply(frame, com.shilapi.xcertplay.OpenHeadunitFlags.microphoneGainDb)
                         stats.level(frame)
                         sendFrame(socket, counters, frame)
                         filled = 0

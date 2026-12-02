@@ -66,6 +66,13 @@ object OpenHeadunitFlags {
      */
     @Volatile var onAudioTrackBuilt: ((android.media.AudioTrack) -> Unit)? = null
 
+    /**
+     * Gain on CarPlay's microphone after the echo canceller, in dB (0 = none). The 3XO's microphone
+     * peaked at -13..-28 dBFS on calls and the far end found the driver's voice feeble; neither the
+     * platform nor the canceller adds gain on the plain MIC source. Soft-limited near full scale.
+     */
+    @Volatile var microphoneGainDb: Float = 10f
+
     interface ModuleRoute {
         /**
          * The module's own Bluetooth address, which the iPhone knows the car by; null when unknown.

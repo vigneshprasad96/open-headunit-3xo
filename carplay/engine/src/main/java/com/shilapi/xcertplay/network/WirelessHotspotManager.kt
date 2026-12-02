@@ -101,6 +101,19 @@ internal fun legacyHotspotBandToSoftApBand(band: Int?): Int? = when (band) {
  * Returns only a channel observed from Android. An unknown channel must stay unknown instead of
  * echoing the user's desired channel back to the iPhone in 0x5703.
  */
+/**
+ * Open Headunit: the channel `iw dev <iface> info` reports ("channel 6 (2437 MHz)"), 0 when it
+ * names none. Logs what it read once per call, for units whose driver says nothing.
+ */
+internal fun iwInterfaceChannel(iface: String, log: (String) -> Unit): Int = runCatching {
+    val process = ProcessBuilder("iw", "dev", iface, "info").redirectErrorStream(true).start()
+    val text = process.inputStream.bufferedReader().use { it.readText() }
+    process.waitFor()
+    val channel = Regex("""channel (\d+)""").find(text)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+    log("hotspot iw info iface=$iface channel=$channel raw=${text.replace(Regex("\\s+"), " ").take(200)}")
+    channel
+}.getOrDefault(0)
+
 internal fun observedManualHotspotChannel(
     apChannel: Int,
     connectionFrequencyMHz: Int?,

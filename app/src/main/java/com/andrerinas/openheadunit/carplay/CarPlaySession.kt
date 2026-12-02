@@ -152,6 +152,10 @@ object CarPlaySession {
         com.shilapi.xcertplay.OpenHeadunitFlags.onBluetoothHandoff = { deviceId ->
             main.post { onBluetoothHandoff(app, bluetooth, deviceId) }
         }
+        // TopWay plays the app it names as its navigation app on the front speakers only; not CarPlay.
+        com.shilapi.xcertplay.OpenHeadunitFlags.onAudioTrackBuilt = { track ->
+            com.andrerinas.openheadunit.connection.carkey.topway.TopwayAudioNavi.clear(track)
+        }
         OpenHeadunitBridge.onSessionChanged = { running ->
             when {
                 !running -> {
@@ -206,7 +210,7 @@ object CarPlaySession {
      */
     private fun carJoins(app: Context, bluetooth: TopwayCallBridge, wireless: Boolean) {
         joinedWireless = wireless
-        bluetooth.onCarPlayChanged(true, keepModuleLink = wireless && OpenHeadunitBridge.sessionOverCarModule())
+        bluetooth.onCarPlayChanged(true, keepModuleLink = wireless && moduleCarriesSession())
         CarPlayWireless.onSessionStarted(app)
         if (handoffPending) {
             handoffPending = false
@@ -228,9 +232,22 @@ object CarPlaySession {
      * carries it), nor when the driver turned it off; for a wireless session only once the car has
      * joined in, since the handoff can come before the picture's event. Main thread.
      */
+    /**
+     * The car's module still carries this session's Bluetooth. Not over gocsdk's Zlink socket
+     * ([ZjSocketRoute]): there the iPhone closes that channel itself a second after CarPlay moves to
+     * Wi-Fi (seen 2026-12-02), and the module's phone link kept after it took the iPhone's calls: TopWay's
+     * call screen switched the car's sound to its silent Bluetooth phone path while CarPlay's call
+     * audio played unheard.
+     */
+    private fun moduleCarriesSession(): Boolean =
+        OpenHeadunitBridge.sessionOverCarModule() && !ZjSocketRoute.available()
+
+    /** Over the Zlink socket, how long after the iPhone's request the module's phone link is dropped. */
+    private const val ZLINK_DROP_DELAY_MS = 3_000L
+
     private fun onBluetoothHandoff(app: Context, bluetooth: TopwayCallBridge, deviceId: String?) {
         when {
-            OpenHeadunitBridge.sessionOverCarModule() ->
+            moduleCarriesSession() ->
                 AppLog.i("CarPlay: the iPhone asked the car to drop Bluetooth (device=$deviceId); kept: " +
                     "the car's module carries this session's Bluetooth")
             !dropBluetoothDuringCarPlay(app) ->
@@ -241,6 +258,15 @@ object CarPlaySession {
                 handoffDevice = deviceId
                 AppLog.i("CarPlay: the iPhone asked the car to drop Bluetooth (device=$deviceId); " +
                     "dropping once its picture session is up")
+            }
+            OpenHeadunitBridge.sessionOverCarModule() -> {
+                // Zlink socket: let CarPlay finish moving onto Wi-Fi before the module lets the iPhone go.
+                wirelessProjects(app, bluetooth)
+                AppLog.i("CarPlay: the iPhone asked the car to drop Bluetooth (device=$deviceId); dropping the " +
+                    "module's phone link in ${ZLINK_DROP_DELAY_MS / 1000} s, so calls come through CarPlay")
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    if (_active.value) bluetooth.dropLinkForCarPlay(deviceId)
+                }, ZLINK_DROP_DELAY_MS)
             }
             else -> {
                 // The picture may be up before its event arrives: the car joins in first.

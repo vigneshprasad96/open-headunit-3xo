@@ -163,6 +163,27 @@ object RemoteConsole {
                 response.text(openInstaller(app, file) + "\n")
             }
         },
+        // A broadcast from this app (the shell's `am` cannot send as an app): action, optional pkg,
+        // and int extras as ei=name:value (repeatable, comma-separated) and string extras as es=name:value.
+        "/bc" to { request, response ->
+            val action = request.query["action"]
+            if (action.isNullOrBlank()) {
+                response.fail(400, "action is required")
+            } else {
+                val intent = android.content.Intent(action)
+                request.query["pkg"]?.takeIf { it.isNotBlank() }?.let { intent.setPackage(it) }
+                request.query["ei"]?.split(',')?.forEach { pair ->
+                    val (k, v) = pair.split(':', limit = 2).let { it[0] to it.getOrNull(1) }
+                    v?.toIntOrNull()?.let { intent.putExtra(k, it) }
+                }
+                request.query["es"]?.split(',')?.forEach { pair ->
+                    val (k, v) = pair.split(':', limit = 2).let { it[0] to it.getOrNull(1) }
+                    if (v != null) intent.putExtra(k, v)
+                }
+                app.sendBroadcast(intent)
+                response.text("sent $intent extras=${intent.extras?.keySet()?.joinToString()}\n")
+            }
+        },
         "/stop" to { _, response ->
             response.text("console switching off\n")
             main.postDelayed({ stop("stopped from the laptop") }, 300)

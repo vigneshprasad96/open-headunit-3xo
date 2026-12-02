@@ -95,7 +95,11 @@ class TwUtilChannel(
          * It is reached through reflection on reflection, which works on Android 9 and 10 and is
          * refused from 11, where this only logs and the open reports what failed.
          */
-        private fun exemptTopwayClasses() {
+        /**
+         * Also TopWay's change to Android's own AudioTrack ([TopwayAudioNavi]). One list for both: each call
+         * replaces the runtime's whole exemption list.
+         */
+        fun exemptTopwayClasses() {
             if (exemptionTried || Build.VERSION.SDK_INT < 28) return
             exemptionTried = true
             try {
@@ -108,7 +112,7 @@ class TwUtilChannel(
                 val setExemptions = getDeclaredMethod.invoke(
                     vmRuntime, "setHiddenApiExemptions", arrayOf<Class<*>>(Array<String>::class.java)
                 ) as Method
-                setExemptions.invoke(getRuntime.invoke(null), arrayOf("Landroid/tw/"))
+                setExemptions.invoke(getRuntime.invoke(null), arrayOf("Landroid/tw/", "Landroid/media/AudioTrack;"))
                 AppLog.i("TwUtilChannel: TopWay framework classes exempted from hidden-API checks")
             } catch (e: Throwable) {
                 val cause = e.cause ?: e

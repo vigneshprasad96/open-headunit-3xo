@@ -59,6 +59,13 @@ object OpenHeadunitFlags {
      */
     @Volatile var moduleRoute: ModuleRoute? = null
 
+    /**
+     * Called with every CarPlay audio track right after it is built, before it plays, so the host can
+     * undo vendor changes to Android's AudioTrack (TopWay mixes the sound of the app it names as its
+     * navigation app onto the front speakers only). Audio thread.
+     */
+    @Volatile var onAudioTrackBuilt: ((android.media.AudioTrack) -> Unit)? = null
+
     interface ModuleRoute {
         /**
          * The module's own Bluetooth address, which the iPhone knows the car by; null when unknown.

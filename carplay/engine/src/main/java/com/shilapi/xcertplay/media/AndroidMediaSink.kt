@@ -1197,6 +1197,9 @@ private class VideoDecoder(
                 ?.let { listOf(it) } ?: emptyList()
         } else {
             val (sps, pps) = MediaCodecSupport.avcParameterSets(codecData)
+            // Open Headunit: the parameter sets, once per configure, to tune the decoder's frame hold-back.
+            Log.i(TAG, "video decoder parameter sets sps=${sps.joinToString("") { "%02x".format(it) }} " +
+                "pps=${pps.joinToString("") { "%02x".format(it) }}")
             listOfNotNull(
                 sps.takeIf { it.isNotEmpty() }?.let { START_CODE + it },
                 pps.takeIf { it.isNotEmpty() }?.let { START_CODE + it },
@@ -2046,6 +2049,7 @@ private class AudioRenderer(
             )
         }
         track = built
+        com.shilapi.xcertplay.OpenHeadunitFlags.onAudioTrackBuilt?.let { hook -> runCatching { hook(built) } }
         if (mappedChannel == AudioChannel.PHONE) {
             val listener = AudioRouting.OnRoutingChangedListener { routing -> checkCallRoute(routing.routedDevice) }
             if (runCatching { built.addOnRoutingChangedListener(listener, Handler(Looper.getMainLooper())) }.isSuccess) {

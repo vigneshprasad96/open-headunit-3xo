@@ -2008,7 +2008,10 @@ private class AudioRenderer(
         actualLegacyStreamType = streamOverride.takeIf { it != 0 }
         var attributes = audioAttributesFor(selection, streamOverride)
         trackAttributes = attributes
-        val plan = MediaAudioBuffer.plan(selection.channel == AudioChannel.MEDIA,
+        // Open Headunit: a call played on the media path still gets a call's short buffer, not music's.
+        val plan = if (format.audioType.equals("telephony", ignoreCase = true)) {
+            MediaAudioBuffer.planCall(format.sampleRate, format.channels, minBuffer)
+        } else MediaAudioBuffer.plan(selection.channel == AudioChannel.MEDIA,
             format.sampleRate, format.channels, minBuffer, mediaBufferMillis)
         bytesPerSecond = format.sampleRate * frameBytes
         val built: AudioTrack
@@ -2277,12 +2280,20 @@ private class AudioRenderer(
                 val accessUnit = rtp.copyOfRange(12, rtp.size)
                 if (accessUnit.size < MIN_OPUS_PACKET_BYTES) {
                     shortOpusPackets++
+                    // Open Headunit: the iPhone's "nobody speaks" packets, played as the silence they
+                    // stand for so the call's track never runs dry between words (see OpusSilence).
+                    val silence = OpusSilence.pcmFor(accessUnit, format.sampleRate, format.channels)
                     if (!firstOpusShortPacketLogged) {
                         firstOpusShortPacketLogged = true
                         Log.i(
                             TAG,
-                            "audio Opus skipping short packet bytes=${accessUnit.size}",
+                            "audio Opus short packet bytes=${accessUnit.size} played as ${silence.size} bytes of silence",
                         )
+                    }
+                    if (silence.isNotEmpty()) {
+                        // Decoded speech still in the codec goes out first, in order.
+                        codec?.let { drainCodec(it) }
+                        writePcm(silence)
                     }
                     return
                 }

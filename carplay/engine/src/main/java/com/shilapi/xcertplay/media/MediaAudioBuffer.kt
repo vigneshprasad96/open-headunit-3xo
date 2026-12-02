@@ -42,6 +42,22 @@ object MediaAudioBuffer {
         )
     }
 
+    /** Open Headunit: queued before a call's track plays; enough for Wi-Fi's ~50 ms packet gaps. */
+    const val CALL_START_MILLIS = 120
+
+    /**
+     * Open Headunit: a CarPlay call's buffer. Calls play on the media path on TopWay units, which
+     * gave them music's 300 ms start; that delay stretched the conversation and the echo path past
+     * what the echo canceller's 250 ms window holds.
+     */
+    fun planCall(sampleRate: Int, channels: Int, minBufferBytes: Int): Plan {
+        val bytesPerSecond = sampleRate.toLong() * channels.coerceIn(1, 2) * 2
+        val start = maxOf((bytesPerSecond * CALL_START_MILLIS / 1000).toInt(), minBufferBytes, MIN_START_BUFFER_BYTES)
+        val capacity = maxOf((bytesPerSecond * (CALL_START_MILLIS + HEADROOM_MILLIS) / 1000).toInt(),
+            minBufferBytes * 4, MIN_TRACK_BUFFER_BYTES)
+        return Plan(trackBufferBytes = capacity, startBytes = start)
+    }
+
     /**
      * The device may grant a smaller AudioTrack than requested. Writes block while the track is
      * paused and full, so the start level must stay below the real capacity or play() never runs.

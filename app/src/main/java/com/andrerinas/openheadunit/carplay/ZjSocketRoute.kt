@@ -35,7 +35,7 @@ object ZjSocketRoute : OpenHeadunitFlags.ModuleRoute {
     private const val PREFS = "carplay_zj_route"
     private const val KEY_ADDRESS = "module_address"
     private const val MARKER_EVERY_MS = 1_000L
-    private const val POLL_MS = 250
+    private const val POLL_MS = 50
 
     @Volatile var context: Context? = null
 
@@ -90,7 +90,6 @@ object ZjSocketRoute : OpenHeadunitFlags.ModuleRoute {
         }
         log("connected to $SOCKET; sending the iAP2 marker until the iPhone answers")
         try {
-            socket.soTimeout = POLL_MS
             val input = socket.inputStream
             val output = socket.outputStream
             val deadline = SystemClock.elapsedRealtime() + timeoutMillis
@@ -111,11 +110,15 @@ object ZjSocketRoute : OpenHeadunitFlags.ModuleRoute {
                     sent++
                     nextMarker = now + MARKER_EVERY_MS
                 }
-                val n = try {
-                    input.read(buffer)
-                } catch (_: java.net.SocketTimeoutException) {
-                    0
+                // No read timeout here: on a LocalSocket an SO_RCVTIMEO expiry surfaces as
+                // IOException("Try again") (EAGAIN), not SocketTimeoutException (2.4.1 died on it the
+                // first time the iPhone took longer than 250 ms to answer). Read only what is already queued.
+                val queuedNow = input.available()
+                if (queuedNow == 0) {
+                    SystemClock.sleep(POLL_MS.toLong())
+                    continue
                 }
+                val n = input.read(buffer, 0, minOf(buffer.size, queuedNow))
                 if (n < 0) throw IOException("gocsdk closed the Zlink socket")
                 if (n > 0) {
                     received.write(buffer, 0, n)
@@ -123,7 +126,6 @@ object ZjSocketRoute : OpenHeadunitFlags.ModuleRoute {
                     val at = indexOf(bytes, Iap2Detect.MARKER)
                     if (at >= 0) {
                         log("the iPhone answered the marker after $sent sent; handing the link to CarPlay")
-                        socket.soTimeout = 0
                         // DiPlay reads the iPhone's answer as the reply to its own marker.
                         val queued = bytes.copyOfRange(at, bytes.size)
                         return link(socket, SequenceInputStream(ByteArrayInputStream(queued), input), output)

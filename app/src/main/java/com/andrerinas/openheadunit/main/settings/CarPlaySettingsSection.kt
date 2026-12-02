@@ -19,6 +19,7 @@ import com.andrerinas.openheadunit.carplay.CarPlayWireless
 import com.andrerinas.openheadunit.carplay.IphoneAutoPair
 import com.andrerinas.openheadunit.carplay.IphonePairingDialog
 import com.andrerinas.openheadunit.carplay.WirelessCheckDialog
+import com.andrerinas.openheadunit.carplay.console.RemoteConsoleDialog
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.ToastUtils
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -161,6 +162,12 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
             nameResId = R.string.cp_report,
             value = c.getString(R.string.cp_report_desc),
             onClick = { saveReport() },
+        ))
+        items.add(SettingItem.SettingEntry(
+            stableId = "cpConsole",
+            nameResId = R.string.console_title,
+            value = RemoteConsoleDialog.status(c),
+            onClick = { activity()?.let { RemoteConsoleDialog.show(it) { refresh() } } },
         ))
         return items
     }

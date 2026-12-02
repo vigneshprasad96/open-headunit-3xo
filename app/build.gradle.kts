@@ -110,8 +110,8 @@ android {
         // 24: the CarPlay modules (DiPlay) and Compose need Android 7.0. The car runs Android 8.1.
         minSdk = 24
         targetSdk = 36
-        versionCode = 134
-        versionName = "2.3.1-3xo"
+        versionCode = 135
+        versionName = "2.4.0-3xo"
         setProperty("archivesBaseName", "${applicationId}_${versionName}")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         multiDexEnabled = true
@@ -141,6 +141,14 @@ android {
 
     signingConfigs {
         getByName("debug") {
+            // A debug key kept outside the repo (local.properties `debug.keystore`), so test builds
+            // from another computer still install over the car's earlier ones and keep its settings.
+            localProps.getProperty("debug.keystore")?.let { file(it) }?.takeIf { it.isFile }?.let { key ->
+                storeFile = key
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
             // storeFile = file("../keystore.jkc")
             // storePassword = property("HEADUNIT_KEYSTORE_PASSWORD") as String
             // keyAlias = property("HEADUNIT_KEYSTORE_ALIAS") as String

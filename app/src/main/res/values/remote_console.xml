@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The laptop console (2.4.0): stands in for ADB on a unit that offers none. -->
+    <string name="console_title">Laptop console</string>
+    <string name="console_desc">Off. Lets a laptop on the same Wi-Fi test this head unit and send it new builds, instead of photos and a pendrive.</string>
+    <string name="console_status_on">On: %1$s, code %2$s</string>
+    <string name="console_keep_on">Keep on</string>
+    <string name="console_switch_off">Switch off</string>
+    <string name="console_is_off">The console is off.</string>
+    <string name="console_failed">The console could not start: %1$s</string>
+    <string name="console_no_wifi">The console is on, but this head unit is not on any Wi-Fi.\n\nJoin the same Wi-Fi as the laptop (for example the iPhone\'s hotspot with Maximise Compatibility on), then open this again.\n\nCode: %1$s</string>
+    <string name="console_on">The laptop can reach this head unit now.\n\nAddress:\n%1$s\n\nCode: %2$s\n\nOn the laptop:\nhu connect %3$s %4$s\n\nIt runs as this app (no root), stops by itself after two hours and never starts on its own. Anyone on this Wi-Fi with the code could use it, so switch it off when you are done.</string>
+</resources>

@@ -105,6 +105,62 @@ object CarModuleLine {
         return Heard(total, head.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }, looksLikeIap2(head), error)
     }
 
+    /**
+     * For the laptop console: opens [path] read only (non-blocking, never as the controlling terminal)
+     * and reports every chunk that arrives for [millis] as one line, "+<ms> <n> bytes: <hex>", marked
+     * when it looks like iAP2. Never writes and never changes the line's settings. Returns a last line
+     * with the totals or the reason it could not open or stopped.
+     */
+    fun watch(path: String, millis: Long, emit: (String) -> Unit): String {
+        val fd = try {
+            Os.open(path, OsConstants.O_RDONLY or OsConstants.O_NONBLOCK or OsConstants.O_NOCTTY, 0)
+        } catch (e: ErrnoException) {
+            return "cannot open $path: ${errno(e)}"
+        }
+        val start = SystemClock.elapsedRealtime()
+        val end = start + millis
+        val buffer = ByteArray(1024)
+        var total = 0
+        var chunks = 0
+        var iap2 = false
+        val poll = StructPollfd().apply {
+            this.fd = fd
+            events = OsConstants.POLLIN.toShort()
+        }
+        try {
+            while (true) {
+                val left = end - SystemClock.elapsedRealtime()
+                if (left <= 0) break
+                try {
+                    if (Os.poll(arrayOf(poll), minOf(left, 500L).toInt()) <= 0) continue
+                    val revents = poll.revents.toInt()
+                    if (revents and (OsConstants.POLLERR or OsConstants.POLLHUP or OsConstants.POLLNVAL) != 0 &&
+                        revents and OsConstants.POLLIN == 0) {
+                        return "the line hung up after $total bytes in $chunks chunks"
+                    }
+                    val n = Os.read(fd, buffer, 0, buffer.size)
+                    if (n <= 0) {
+                        SystemClock.sleep(50)
+                        continue
+                    }
+                    total += n
+                    chunks++
+                    val bytes = buffer.copyOf(n)
+                    val marked = looksLikeIap2(bytes)
+                    iap2 = iap2 || marked
+                    emit("+${SystemClock.elapsedRealtime() - start} $n bytes: " +
+                        bytes.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) } + if (marked) "  <- iAP2" else "")
+                } catch (e: ErrnoException) {
+                    if (e.errno == OsConstants.EAGAIN || e.errno == OsConstants.EINTR) continue
+                    return "stopped after $total bytes: ${errno(e)}"
+                }
+            }
+        } finally {
+            runCatching { Os.close(fd) }
+        }
+        return "done: $total bytes in $chunks chunks over ${millis / 1000} s" + if (iap2) ", iAP2 seen" else ", no iAP2"
+    }
+
     /** The iAP2 detect sequence (FF 55 02 00 EE 10) or the start of an iAP2 link packet (FF 5A). */
     private fun looksLikeIap2(bytes: ByteArray): Boolean {
         for (i in 0 until bytes.size - 1) {

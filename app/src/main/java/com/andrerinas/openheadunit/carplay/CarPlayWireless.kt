@@ -75,6 +75,7 @@ object CarPlayWireless {
         // The car's Bluetooth: through the module's daemon where the unit has one, else by the iPhone
         // calling the car's CarPlay channel (this unit: the iPhone lists the car under Other Cars).
         CarBluetoothRoute.context = context.applicationContext
+        ZjSocketRoute.context = context.applicationContext
         com.shilapi.xcertplay.OpenHeadunitFlags.moduleRoute = if (module) CarBluetoothRoute else null
         if (module) IphoneCallIn.arm(context) else IphoneCallIn.disarm()
         AppLog.i("CarPlay wireless: Bluetooth route ${if (module) "car's module (experimental)" else "Android Bluetooth"}")

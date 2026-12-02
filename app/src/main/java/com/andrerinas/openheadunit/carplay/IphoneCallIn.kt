@@ -63,7 +63,7 @@ object IphoneCallIn {
     private fun listenLoop() {
         while (armed) {
             // Where the module's daemon exists, its route is used instead; nothing to listen for.
-            if (ModuleCarPlayRoute.daemonReachable()) {
+            if (ZjSocketRoute.available() || ModuleCarPlayRoute.daemonReachable()) {
                 if (!sleep(RETRY_LISTEN_MS)) return
                 continue
             }
@@ -144,6 +144,7 @@ object CarBluetoothRoute : OpenHeadunitFlags.ModuleRoute {
     @Volatile var context: Context? = null
 
     override fun localAddress(log: (String) -> Unit): String? {
+        if (ZjSocketRoute.available()) return ZjSocketRoute.localAddress(log)
         if (ModuleCarPlayRoute.daemonReachable()) return ModuleCarPlayRoute.localAddress(log)
         val address = context?.let(UnitFacts::carBluetoothAddress)
         log("car's Bluetooth address for CarPlay: ${address ?: "unknown"}")
@@ -151,6 +152,7 @@ object CarBluetoothRoute : OpenHeadunitFlags.ModuleRoute {
     }
 
     override fun connect(timeoutMillis: Long, isCancelled: () -> Boolean, log: (String) -> Unit): OpenHeadunitFlags.ModuleLink =
-        if (ModuleCarPlayRoute.daemonReachable()) ModuleCarPlayRoute.connect(timeoutMillis, isCancelled, log)
+        if (ZjSocketRoute.available()) ZjSocketRoute.connect(maxOf(timeoutMillis, 45_000L), isCancelled, log)
+        else if (ModuleCarPlayRoute.daemonReachable()) ModuleCarPlayRoute.connect(timeoutMillis, isCancelled, log)
         else IphoneCallIn.awaitCall(maxOf(timeoutMillis, 45_000L), isCancelled, log)
 }

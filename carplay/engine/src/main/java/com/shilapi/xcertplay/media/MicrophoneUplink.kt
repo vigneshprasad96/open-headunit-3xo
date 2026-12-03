@@ -57,6 +57,7 @@ internal class MicrophoneUplink(
     @Volatile private var opusEncoder: MicrophoneOpusEncoder? = null
     @Volatile private var effects: List<AudioEffect> = emptyList()
     @Volatile private var echoCanceller: CallEchoCanceller? = null
+    private val echoStats = CallEchoStats(config.sampleRate)
     private var thread: Thread? = null
 
     fun start(): Boolean {
@@ -355,6 +356,10 @@ internal class MicrophoneUplink(
                         if (canceller != null && clock != null && reference != null) {
                             // Ask slightly ahead of the frame so speaker latency the clock misses stays inside the tail.
                             echoReference?.read(reference, clock.frameEndNs(offset / 2) + ECHO_REFERENCE_LEAD_NS)
+                            // Open Headunit: the microphone before cancelling, for the echo statistics.
+                            val micBefore = ShortArray(frame.size / 2) { i ->
+                                ((frame[2 * i + 1].toInt() shl 8) or (frame[2 * i].toInt() and 0xff)).toShort()
+                            }
                             val processed = try {
                                 canceller.process(frame, reference)
                             } catch (error: RuntimeException) {
@@ -367,6 +372,8 @@ internal class MicrophoneUplink(
                             if (!processed) {
                                 restorePlatformEchoCancellation()
                                 canceller = null
+                            } else {
+                                echoStats.add(micBefore, frame, reference, System.nanoTime())
                             }
                         }
                         MicrophoneGain.apply(frame, com.shilapi.xcertplay.OpenHeadunitFlags.microphoneGainDb)

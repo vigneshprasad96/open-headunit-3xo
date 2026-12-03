@@ -1,0 +1,93 @@
+package com.andrerinas.openheadunit.main.horizon
+
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.view.View
+import android.widget.ImageView
+import android.widget.TextView
+import androidx.core.widget.ImageViewCompat
+import com.andrerinas.openheadunit.R
+
+/**
+ * Paints the Horizon home for day or dusk and keeps it so: the scene, the type, the glass. The
+ * cards' content stays BentoHomeController's, CarPlayHomeCard's and HomeFragment's; this only owns
+ * colours and backgrounds, and whether the Android Auto button shows ([HorizonPhones]).
+ */
+class HorizonDecor(private val root: View) {
+
+    private val context = root.context
+    private val density = context.resources.displayMetrics.density
+    private var watcher: HorizonLook.Watcher? = null
+    private var phones: HorizonPhones? = null
+
+    fun apply() {
+        // Keep CarPlayHomeCard from repainting the CarPlay button's background with the other looks'.
+        root.findViewById<View>(R.id.carplay_card)?.setTag(R.id.neon_keep_background, true)
+        watcher = HorizonLook.Watcher(context) { night -> paint(night) }.also { it.start() }
+        phones = HorizonPhones(root).also { it.start() }
+    }
+
+    fun stop() {
+        watcher?.stop(); watcher = null
+        phones?.stop(); phones = null
+    }
+
+    private fun paint(night: Boolean) {
+        root.findViewById<HorizonSceneView>(R.id.horizon_scene)?.night = night
+        val text = if (night) INK_LIGHT else INK_DARK
+        val soft = withAlpha(text, if (night) 0.78f else 0.72f)
+        listOf(R.id.bento_clock, R.id.bento_music_title).forEach { root.findViewById<TextView>(it)?.setTextColor(text) }
+        listOf(R.id.bento_date, R.id.carplay_title, R.id.bento_music_artist).forEach { root.findViewById<TextView>(it)?.setTextColor(soft) }
+        listOf(R.id.bento_status_bt, R.id.bento_status_wifi, R.id.horizon_radio_icon, R.id.horizon_apps_icon,
+            R.id.horizon_settings_icon, R.id.horizon_prev_icon, R.id.horizon_next_icon).forEach { tint(it, text) }
+
+        // The phone's button: cream on dusk, ink on day
+        val buttonBg = if (night) CREAM else INK_DARK
+        val buttonInk = if (night) INK_DARK else CREAM
+        root.findViewById<View>(R.id.carplay_card)?.background = pill(buttonBg, null).withRipple()
+        root.findViewById<TextView>(R.id.horizon_carplay_label)?.setTextColor(buttonInk)
+        tint(R.id.horizon_carplay_icon, buttonInk)
+
+        // Glass: Now Playing, the round buttons
+        root.findViewById<View>(R.id.bento_music_card)?.background = glass(night, 22f, strong = true)
+        listOf(R.id.bento_tile_radio, R.id.bento_tile_more, R.id.bento_menu_button).forEach {
+            root.findViewById<View>(it)?.background = glass(night, 18f, strong = false)
+        }
+        // Play: the bright disc on dusk, the dark one by day
+        root.findViewById<View>(R.id.bento_music_play)?.background =
+            GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(buttonBg) }
+        tint(R.id.bento_music_play_icon, buttonInk)
+        // Status dot
+        root.findViewById<View>(R.id.horizon_status_dot)?.background =
+            GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(READY) }
+        phones?.night = night
+    }
+
+    private fun tint(id: Int, color: Int) {
+        root.findViewById<ImageView>(id)?.let { ImageViewCompat.setImageTintList(it, ColorStateList.valueOf(color)) }
+    }
+
+    private fun glass(night: Boolean, radiusDp: Float, strong: Boolean) = GradientDrawable().apply {
+        cornerRadius = radiusDp * density
+        setColor(if (night) Color.argb(if (strong) 158 else 97, 22, 13, 32) else Color.argb(if (strong) 168 else 107, 255, 248, 240))
+        setStroke((1 * density).toInt(), if (night) Color.argb(36, 255, 236, 220) else Color.argb(26, 80, 40, 50))
+    }
+
+    private fun pill(color: Int, stroke: Int?) = GradientDrawable().apply {
+        cornerRadius = 999 * density
+        setColor(color)
+        stroke?.let { setStroke((1 * density).toInt(), it) }
+    }
+
+    private fun GradientDrawable.withRipple() =
+        android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(Color.argb(40, 0, 0, 0)), this, null)
+
+    companion object {
+        val INK_LIGHT = Color.parseColor("#FFF7EE")
+        val INK_DARK = Color.parseColor("#2B1A26")
+        val CREAM = Color.parseColor("#FFF3E6")
+        val READY = Color.parseColor("#9BE3A8")
+        fun withAlpha(color: Int, a: Float) = (color and 0x00FFFFFF) or ((a * 255).toInt() shl 24)
+    }
+}

@@ -201,6 +201,10 @@ object CarPlayWireless {
     /** The address of the phone on the car's Bluetooth now, as TopWay last reported it; null if none or unknown. */
     fun carBluetoothPhone(): String? = moduleLinkedAddress?.takeIf { moduleLinked }
 
+    /** Whether [address] (on the car's Bluetooth) is the iPhone CarPlay ran with, by the module route or the chosen one. */
+    fun isCarPlayPhone(context: Context, address: String?): Boolean =
+        address != null && (sameAddress(address, modulePhone(context)) || sameAddress(address, CarPlaySettings.iphoneAddress(context)))
+
     /** The car's Bluetooth name as the iPhone sees it ("Mahindra"), from TopWay's link broadcast; null until one came. */
     @Volatile var carBluetoothName: String? = null
         private set

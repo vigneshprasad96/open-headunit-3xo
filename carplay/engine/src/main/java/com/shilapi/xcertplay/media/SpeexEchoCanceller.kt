@@ -45,8 +45,8 @@ internal class SpeexEchoCanceller private constructor(
 
     companion object {
         private const val TAG = "xcertplay-usb"
-        private const val ECHO_SUPPRESS_DB = -40
-        private const val ECHO_SUPPRESS_ACTIVE_DB = -15
+        private const val ECHO_SUPPRESS_DB = -50
+        private const val ECHO_SUPPRESS_ACTIVE_DB = -25
 
         val available: Boolean by lazy {
             runCatching { System.loadLibrary("speex_echo"); true }

@@ -46,6 +46,10 @@ class App : Application(), Application.ActivityLifecycleCallbacks {
         super.onCreate()
         instance = this
         registerActivityLifecycleCallbacks(this)
+        // Keep each start's log on disk: the unit restarts with the ignition and loses Android's log.
+        if (runCatching { android.app.Application.getProcessName() == packageName }.getOrDefault(true)) {
+            com.andrerinas.openheadunit.utils.DriveLog.start(this)
+        }
         com.andrerinas.openheadunit.connection.carkey.topway.TwProbe.register(this)
         com.andrerinas.openheadunit.connection.carkey.topway.TopwayContacts.register(this)
         // The car's defaults (auto-connect on USB, right-hand drive, no toasts, car launcher), once.

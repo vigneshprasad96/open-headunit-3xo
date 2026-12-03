@@ -184,6 +184,21 @@ object RemoteConsole {
                 response.text("sent $intent extras=${intent.extras?.keySet()?.joinToString()}\n")
             }
         },
+        // Android settings as this app reads them (the shell's `settings` cannot, as an app):
+        // tables system/global/secure, optional filter q (substring of the name, case-insensitive).
+        "/settings" to { request, response ->
+            val q = request.query["q"].orEmpty()
+            for (table in listOf("system", "global", "secure")) {
+                runCatching {
+                    app.contentResolver.query(android.net.Uri.parse("content://settings/$table"), arrayOf("name", "value"), null, null, null)
+                }.getOrNull()?.use { rows ->
+                    while (rows.moveToNext()) {
+                        val name = rows.getString(0) ?: continue
+                        if (q.isEmpty() || name.contains(q, ignoreCase = true)) response.text("$table.$name=${rows.getString(1)}\n")
+                    }
+                } ?: response.text("$table: not readable\n")
+            }
+        },
         "/stop" to { _, response ->
             response.text("console switching off\n")
             main.postDelayed({ stop("stopped from the laptop") }, 300)

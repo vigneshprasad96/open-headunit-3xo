@@ -22,9 +22,24 @@ import com.shilapi.xcertplay.CarPlaySettings
  */
 object CarPlayScreenDecor {
 
+    /** The Home button on the CarPlay screen, while it exists. Main thread. */
+    private var homeButton: java.lang.ref.WeakReference<View>? = null
+    private var projecting = false
+
+    /**
+     * The iPhone's picture is up (or gone). While it is, CarPlay's dock carries the car's own icon
+     * (Mahindra), which goes to the same home, so the Home button hides: one way home, not two. It
+     * stays on the connecting screen, where there is no dock. Main thread.
+     */
+    fun onProjectionChanged(projecting: Boolean) {
+        this.projecting = projecting
+        homeButton?.get()?.visibility = if (projecting) View.GONE else View.VISIBLE
+    }
+
     /**
      * The Home button: a dark glass disc in the bottom corner away from the driver, where CarPlay's
-     * dock is not. CarPlay keeps running behind the home; its card there brings it back.
+     * dock is not. CarPlay keeps running behind the home; its card there brings it back. Shown only
+     * until the iPhone's picture is up ([onProjectionChanged]).
      */
     fun addHomeButton(activity: Activity, root: FrameLayout) {
         val density = activity.resources.displayMetrics.density
@@ -47,6 +62,8 @@ object CarPlayScreenDecor {
                 runCatching { activity.startActivity(TopwayForegroundKeeper.homeIntent(activity)) }
             }
         }
+        button.visibility = if (projecting) View.GONE else View.VISIBLE
+        homeButton = java.lang.ref.WeakReference(button)
         root.addView(button, FrameLayout.LayoutParams(size, size, Gravity.BOTTOM or side).apply {
             bottomMargin = margin
             leftMargin = margin

@@ -73,6 +73,12 @@ object OpenHeadunitFlags {
      */
     @Volatile var microphoneGainDb: Float = 10f
 
+    /**
+     * Where CarPlay's car icon (the dock's "back to the car" button) goes: the host's own home, the same
+     * screen its Home button opens. Null keeps DiPlay's behaviour, Android's launcher.
+     */
+    @Volatile var carHomeIntent: ((android.content.Context) -> android.content.Intent)? = null
+
     interface ModuleRoute {
         /**
          * The module's own Bluetooth address, which the iPhone knows the car by; null when unknown.

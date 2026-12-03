@@ -142,6 +142,8 @@ object CarPlaySession {
             }
         }
         OpenHeadunitBridge.decorateScreen = { activity, root -> CarPlayScreenDecor.addHomeButton(activity, root) }
+        // CarPlay's own car icon (Mahindra, in its dock) opens the same home as the Home button.
+        com.shilapi.xcertplay.OpenHeadunitFlags.carHomeIntent = { ctx -> TopwayForegroundKeeper.homeIntent(ctx) }
         OpenHeadunitBridge.paintWaitingScreen = { panel, icon, title, lines, buttons ->
             CarPlayScreenDecor.paintWaitingScreen(panel, icon, title, lines, buttons)
         }
@@ -182,6 +184,7 @@ object CarPlaySession {
             }
         }
         OpenHeadunitBridge.onProjectionChanged = { projecting ->
+            CarPlayScreenDecor.onProjectionChanged(projecting)
             if (projecting) {
                 wirelessProjects(app, bluetooth)
             } else {

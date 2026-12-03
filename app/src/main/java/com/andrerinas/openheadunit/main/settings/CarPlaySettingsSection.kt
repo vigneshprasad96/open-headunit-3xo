@@ -110,6 +110,13 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
             levels.indexOf(CarPlaySettings.navigationLevel(c)),
             current = navLabel(CarPlaySettings.navigationLevel(c))) { CarPlaySettings.setNavigationLevel(c, levels[it]) })
 
+        val boosts = com.andrerinas.openheadunit.carplay.CarPlaySession.micBoosts
+        val boostLabels = listOf(R.string.cp_mic_boost_normal, R.string.cp_mic_boost_loud, R.string.cp_mic_boost_louder).map { c.getString(it) }
+        items.add(choice("cpMicBoost", R.string.cp_mic_boost, boostLabels,
+            boosts.indexOf(com.andrerinas.openheadunit.carplay.CarPlaySession.micBoost(c))) {
+            com.andrerinas.openheadunit.carplay.CarPlaySession.setMicBoost(c, boosts[it])
+        })
+
         val buffers = CarPlaySettings.musicBuffers
         items.add(choice("cpMusicBuffer", R.string.cp_music_buffer,
             buffers.map { c.getString(R.string.cp_music_buffer_value, it) }, buffers.indexOf(CarPlaySettings.musicBuffer(c)),

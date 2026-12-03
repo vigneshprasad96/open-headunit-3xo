@@ -27,6 +27,19 @@ object CarPlaySession {
 
     private const val PREFS = "carplay_launcher"
     private const val KEY_DROP_BLUETOOTH = "drop_bluetooth_during_carplay"
+    private const val KEY_MIC_BOOST = "microphone_boost_db"
+
+    /** "Your voice on calls": the boost on CarPlay's microphone, in dB. The far end found +10 feeble (2026-12-03). */
+    val micBoosts = listOf(10, 16, 22)
+    const val DEFAULT_MIC_BOOST = 16
+
+    fun micBoost(context: Context): Int =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_MIC_BOOST, DEFAULT_MIC_BOOST)
+
+    fun setMicBoost(context: Context, db: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_MIC_BOOST, db).apply()
+        com.shilapi.xcertplay.OpenHeadunitFlags.microphoneGainDb = db.toFloat()
+    }
 
     /**
      * Whether the car's Bluetooth module lets go of the iPhone when CarPlay asks (disableBluetooth),
@@ -144,6 +157,7 @@ object CarPlaySession {
         OpenHeadunitBridge.decorateScreen = { activity, root -> CarPlayScreenDecor.addHomeButton(activity, root) }
         // CarPlay's own car icon (Mahindra, in its dock) opens the same home as the Home button.
         com.shilapi.xcertplay.OpenHeadunitFlags.carHomeIntent = { ctx -> TopwayForegroundKeeper.homeIntent(ctx) }
+        com.shilapi.xcertplay.OpenHeadunitFlags.microphoneGainDb = micBoost(app).toFloat()
         OpenHeadunitBridge.paintWaitingScreen = { panel, icon, title, lines, buttons ->
             CarPlayScreenDecor.paintWaitingScreen(panel, icon, title, lines, buttons)
         }

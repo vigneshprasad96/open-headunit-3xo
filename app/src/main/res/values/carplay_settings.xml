@@ -43,6 +43,10 @@
     <string name="cp_low_latency_desc">Shows each frame as soon as it is decoded. Turn it off if the picture breaks up or freezes.</string>
 
     <string name="cp_nav_volume">Navigation voice volume</string>
+    <string name="cp_mic_boost">Your voice on calls</string>
+    <string name="cp_mic_boost_normal">Normal (+10 dB)</string>
+    <string name="cp_mic_boost_loud">Loud (+16 dB)</string>
+    <string name="cp_mic_boost_louder">Louder (+22 dB)</string>
     <string name="cp_nav_volume_full">Full</string>
     <string name="cp_nav_volume_value">%1$d dB</string>
     <string name="cp_music_buffer">Music buffer</string>

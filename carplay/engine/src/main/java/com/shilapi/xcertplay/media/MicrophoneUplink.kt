@@ -155,6 +155,14 @@ internal class MicrophoneUplink(
             }
             nextRecorder.startRecording()
             stats.started(routeType(nextRecorder))
+            // Open Headunit: every input Android offers, and the gain on top, to find the car's real microphone.
+            runCatching {
+                val inputs = audioManager?.getDevices(AudioManager.GET_DEVICES_INPUTS).orEmpty().joinToString { d ->
+                    "type=${d.type} name=${d.productName} address=${d.address} id=${d.id}"
+                }
+                Log.i(TAG, "microphone inputs: [$inputs] routed=${nextRecorder.routedDevice?.let { "type=${it.type} id=${it.id}" }} " +
+                    "gain=${com.shilapi.xcertplay.OpenHeadunitFlags.microphoneGainDb} dB")
+            }
             thread = Thread({ capture(nextRecorder, nextSocket) }, "carplay-mic").apply {
                 isDaemon = true
                 start()

@@ -71,7 +71,7 @@ object OpenHeadunitFlags {
      * peaked at -13..-28 dBFS on calls and the far end found the driver's voice feeble; neither the
      * platform nor the canceller adds gain on the plain MIC source. Soft-limited near full scale.
      */
-    @Volatile var microphoneGainDb: Float = 10f
+    @Volatile var microphoneGainDb: Float = 16f
 
     /**
      * Where CarPlay's car icon (the dock's "back to the car" button) goes: the host's own home, the same

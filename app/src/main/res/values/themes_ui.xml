@@ -60,6 +60,11 @@
         <item name="uiHomeButtonBg">@drawable/tv_home_button_bg</item>
     </style>
 
+    <!-- Horizon: the home draws its own look (HorizonDecor); the other screens use Synthwave's -->
+    <style name="UiTheme.Horizon" parent="UiTheme.Synthwave">
+        <item name="uiCaps">false</item>
+    </style>
+
     <style name="UiTheme.Glass">
         <item name="uiAccent">@color/gl_accent</item>
         <item name="uiLive">@color/gl_live</item>

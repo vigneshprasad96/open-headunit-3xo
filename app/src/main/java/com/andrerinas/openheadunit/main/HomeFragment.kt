@@ -126,6 +126,7 @@ class HomeFragment : Fragment() {
     private var primaryAction: View? = null
     /** The bento home's own parts (music, tiles, call card); null on the paged home. */
     private var bento: com.andrerinas.openheadunit.main.bento.BentoHomeController? = null
+    private var horizon: com.andrerinas.openheadunit.main.horizon.HorizonDecor? = null
     private var primaryCancel: View? = null
     private lateinit var favoriteSlots: List<View>
     private var decision: HomePrimaryPolicy.Decision? = null
@@ -221,6 +222,8 @@ class HomeFragment : Fragment() {
         cachedPalette = null
         bento?.onDestroyView()
         bento = null
+        horizon?.stop()
+        horizon = null
         val bentoHome = App.provide(container.context).settings.homeLayoutBento
         // Aurora and Synthwave have their own arrangements of the same cards (fragment_home_aurora;
         // fragment_home_neon, Synthwave in Apple CarPlay's manner). They could not be tried on the
@@ -230,6 +233,7 @@ class HomeFragment : Fragment() {
             when (com.andrerinas.openheadunit.main.theme.UiTheme.current(container.context)) {
                 com.andrerinas.openheadunit.main.theme.UiTheme.AURORA -> R.layout.fragment_home_aurora
                 com.andrerinas.openheadunit.main.theme.UiTheme.SYNTHWAVE -> R.layout.fragment_home_neon
+                com.andrerinas.openheadunit.main.theme.UiTheme.HORIZON -> R.layout.fragment_home_horizon
                 else -> null
             }
         } else null
@@ -295,6 +299,15 @@ class HomeFragment : Fragment() {
                 if (!aurora) throw e
                 themedHomeFailed(container, e, "bound")
                 return
+            }
+            // The Horizon look (scene, day/dusk, the phone's button): decoration too, so a failure says why.
+            if (themedHome == R.layout.fragment_home_horizon) {
+                try {
+                    horizon = com.andrerinas.openheadunit.main.horizon.HorizonDecor(container).also { it.apply() }
+                } catch (e: Throwable) {
+                    AppLog.e("HomeFragment: the Horizon home's decoration failed: ${describeFailure(e)}")
+                    showHomeFailure(container, getString(R.string.neon_decor_failed, describeFailure(e)))
+                }
             }
             // The neon look is decoration: if it fails, the Neon home stays, plainer, and says why.
             if (themedHome == R.layout.fragment_home_neon) {
@@ -2473,6 +2486,8 @@ class HomeFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        horizon?.stop()
+        horizon = null
         bento?.onDestroyView()
         bento = null
         noticesLayoutListener?.let { activity?.findViewById<View>(R.id.status_notices)?.removeOnLayoutChangeListener(it) }

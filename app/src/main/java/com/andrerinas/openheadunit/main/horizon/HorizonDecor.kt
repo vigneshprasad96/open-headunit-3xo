@@ -6,7 +6,6 @@ import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.widget.ImageView
 import android.widget.TextView
-import androidx.core.widget.ImageViewCompat
 import com.andrerinas.openheadunit.R
 
 /**
@@ -61,11 +60,28 @@ class HorizonDecor(private val root: View) {
         // Status dot
         root.findViewById<View>(R.id.horizon_status_dot)?.background =
             GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(READY) }
+        artPlaceholder(night)
         phones?.night = night
     }
 
+    /** A colour filter, not a tint list: it survives the controller swapping the icon (play / pause). */
     private fun tint(id: Int, color: Int) {
-        root.findViewById<ImageView>(id)?.let { ImageViewCompat.setImageTintList(it, ColorStateList.valueOf(color)) }
+        root.findViewById<ImageView>(id)?.setColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN)
+    }
+
+    /** No album art: a crop of the scene (the sun and the palms) behind the art view, rounded. */
+    private fun artPlaceholder(night: Boolean) {
+        val art = root.findViewById<ImageView>(R.id.bento_music_art) ?: return
+        val size = (48 * density).toInt()
+        val wide = HorizonScene.render(size * 8 / 3, size, night)
+        val crop = android.graphics.Bitmap.createBitmap(wide, (wide.width * 0.59f).toInt().coerceAtMost(wide.width - size), 0, size, size)
+        art.background = androidx.core.graphics.drawable.RoundedBitmapDrawableFactory.create(context.resources, crop)
+            .apply { cornerRadius = 12 * density }
+        art.clipToOutline = true
+        art.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: android.graphics.Outline) =
+                outline.setRoundRect(0, 0, view.width, view.height, 12 * density)
+        }
     }
 
     private fun glass(night: Boolean, radiusDp: Float, strong: Boolean) = GradientDrawable().apply {

@@ -25,7 +25,10 @@ object HorizonLook {
         Settings.System.getInt(context.contentResolver, KEY)
     }.getOrNull()?.let { it != 0 }
 
-    fun night(context: Context): Boolean = headlights(context) ?: run {
+    /** Tests and previews: day or dusk regardless of headlights and clock; null in the car. */
+    @Volatile var forceNight: Boolean? = null
+
+    fun night(context: Context): Boolean = forceNight ?: headlights(context) ?: run {
         val now = Calendar.getInstance()
         val minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
         minute >= DUSK_FROM_MIN || minute < DUSK_UNTIL_MIN

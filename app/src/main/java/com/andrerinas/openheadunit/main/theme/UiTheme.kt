@@ -22,19 +22,26 @@ import com.andrerinas.openheadunit.R
 enum class UiTheme(val key: String, val overlay: Int, val label: Int, val summary: Int) {
     AURORA("aurora", R.style.UiTheme_Aurora, R.string.theme_aurora, R.string.theme_aurora_summary),
     SYNTHWAVE("synthwave", R.style.UiTheme_Synthwave, R.string.theme_synthwave, R.string.theme_synthwave_summary),
-    GLASS("glass", R.style.UiTheme_Glass, R.string.theme_glass, R.string.theme_glass_summary);
+    GLASS("glass", R.style.UiTheme_Glass, R.string.theme_glass, R.string.theme_glass_summary),
+    /** Design A (2026-12-03): the painted sunset fills the home; the other screens keep Synthwave's look. */
+    HORIZON("horizon", R.style.UiTheme_Horizon, R.string.theme_horizon, R.string.theme_horizon_summary);
 
     companion object {
         private const val PREFS = "ui_theme"
         private const val KEY = "theme"
+        private const val KEY_HORIZON_ONCE = "horizon_default_applied"
 
         @Volatile private var cached: UiTheme? = null
         private val listeners = LinkedHashSet<(UiTheme) -> Unit>()
 
         fun current(context: Context): UiTheme = cached ?: run {
-            val key = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
-            // Aurora for anyone who never picked a look; a saved choice is kept.
-            (values().firstOrNull { it.key == key } ?: AURORA).also { cached = it }
+            val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            // Horizon once for everyone (the driver chose design A, 2026-12-03); a later choice is kept.
+            if (!prefs.getBoolean(KEY_HORIZON_ONCE, false)) {
+                prefs.edit().putString(KEY, HORIZON.key).putBoolean(KEY_HORIZON_ONCE, true).apply()
+            }
+            val key = prefs.getString(KEY, null)
+            (values().firstOrNull { it.key == key } ?: HORIZON).also { cached = it }
         }
 
         /** Main thread. Saves [theme]; open screens pick it up when they next come to the front. */

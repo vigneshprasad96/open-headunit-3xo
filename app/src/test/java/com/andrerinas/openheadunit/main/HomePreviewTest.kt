@@ -47,6 +47,24 @@ class HomePreviewTest {
     @Test
     fun neon() = shoot(UiTheme.SYNTHWAVE, "neon", alsoStaged = true)
 
+    /** The Horizon home (design A) at dusk, headlights on. */
+    @Test
+    fun horizonDusk() {
+        com.andrerinas.openheadunit.main.horizon.HorizonLook.forceNight = true
+        try { shoot(UiTheme.HORIZON, "horizon-dusk", alsoStaged = true) } finally {
+            com.andrerinas.openheadunit.main.horizon.HorizonLook.forceNight = null
+        }
+    }
+
+    /** The Horizon home by day, headlights off. */
+    @Test
+    fun horizonDay() {
+        com.andrerinas.openheadunit.main.horizon.HorizonLook.forceNight = false
+        try { shoot(UiTheme.HORIZON, "horizon-day", alsoStaged = true) } finally {
+            com.andrerinas.openheadunit.main.horizon.HorizonLook.forceNight = null
+        }
+    }
+
     /** The same home over the painted sunset (Themes > Synthwave home background > Painted sunset). */
     @Test
     fun neonPainted() {

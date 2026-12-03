@@ -5,6 +5,8 @@
     <string name="theme_category_look">Look</string>
     <string name="theme_aurora">Aurora</string>
     <string name="theme_aurora_summary">Deep night with soft aurora light, dark frosted cards, album colours on Now Playing, a big CarPlay tile</string>
+    <string name="theme_horizon">Horizon</string>
+    <string name="theme_horizon_summary">A painted sunset with palms; day while the lights are off, dusk when they are on</string>
     <string name="theme_synthwave">Synthwave</string>
     <string name="theme_synthwave_summary">Palm-tree sunset, neon pink and cyan, bold condensed capitals</string>
     <string name="theme_glass">Glass</string>

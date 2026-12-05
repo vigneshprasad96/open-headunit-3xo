@@ -2,4 +2,6 @@
 <resources>
     <!-- View tag (NeonDecor): the Neon home's card keeps its own background when the shared painters repaint it. -->
     <item name="neon_keep_background" type="id" />
+    <!-- View tag (HorizonDecor): the text colour the Android Auto card's painter uses instead of white. -->
+    <item name="horizon_card_ink" type="id" />
 </resources>

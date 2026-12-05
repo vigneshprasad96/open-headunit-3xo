@@ -998,9 +998,11 @@ object HomeUiHelper {
         (card as? FrameLayout)?.foreground = UiTheme.drawable(context, R.attr.uiCardPress)
         // No chip in the corner: the status reads under the logo instead.
         rootView.findViewById<View>(R.id.tv_aa_chip)?.visibility = View.GONE
-        val white = Color.WHITE
+        // The Horizon home's pill sits on the sky, light by day: it names its own ink (HorizonDecor).
+        val ink = card.getTag(R.id.horizon_card_ink) as? Int
+        val white = ink ?: Color.WHITE
         val cyan = UiTheme.color(context, R.attr.uiLive)
-        val ice = UiTheme.color(context, R.attr.uiTextIce)
+        val ice = ink?.let { (it and 0x00FFFFFF) or (0xC0 shl 24) } ?: UiTheme.color(context, R.attr.uiTextIce)
         rootView.findViewById<View>(R.id.tv_aa_scope)?.let { scope ->
             if (scope.background !is com.andrerinas.openheadunit.main.synthwave.ScopeDrawable) {
                 com.andrerinas.openheadunit.main.synthwave.Synthwave.scope(scope)
@@ -1038,7 +1040,7 @@ object HomeUiHelper {
         val counting = countdown?.visibility == View.VISIBLE
         rootView.findViewById<ImageView>(R.id.tv_aa_icon)?.apply {
             visibility = if (counting) View.GONE else View.VISIBLE
-            setColorFilter(if (active) cyan else UiTheme.color(context, R.attr.uiIconIdle), PorterDuff.Mode.SRC_IN)
+            setColorFilter(if (active) cyan else ink ?: UiTheme.color(context, R.attr.uiIconIdle), PorterDuff.Mode.SRC_IN)
         }
         setTvPulse(rootView.findViewById(R.id.tv_aa_pulse), active)
 

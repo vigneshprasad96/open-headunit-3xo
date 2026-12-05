@@ -3,12 +3,12 @@
     The Horizon home (UiTheme.HORIZON), design A approved 2026-12-03 (design/home-v3-2026-12-02,
     renders/final-A.png): the painted sunset fills the screen (HorizonSceneView, day or dusk with the
     headlights); the clock and date top left, Bluetooth and Wi-Fi top right; along the bottom the phone's
-    status line over one smart button (CarPlay, or Android Auto when an Android phone is in the car),
+    status line over two buttons, CarPlay and Android Auto, both always there (2.5.1),
     Now Playing as a slim glass bar, and Radio, Apps and Settings.
 
     Every id BentoHomeController, CarPlayHomeCard and HomeFragment look up is here; the ones this home
     does not show are hidden. The menu and the call card are the Neon home's. HorizonDecor paints the
-    look (day/dusk colours, glass) and decides which button the phone gets.
+    look (day/dusk colours, glass).
 -->
 <FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
@@ -138,16 +138,16 @@
                 android:textSize="20sp" />
         </LinearLayout>
 
-        <!-- Android Auto: HomeFragment's connection card, shown when an Android phone is about (HorizonDecor) -->
+        <!-- Android Auto: HomeFragment's connection card, always beside CarPlay (2.5.1: the driver picks) -->
         <FrameLayout
             android:id="@+id/horizon_aa_slot"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="64dp"
             android:layout_marginLeft="12dp">
             <include
                 layout="@layout/view_neon_aa_card"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
+                android:layout_height="match_parent" />
         </FrameLayout>
 
         <View

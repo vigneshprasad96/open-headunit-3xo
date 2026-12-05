@@ -11,25 +11,24 @@ import com.andrerinas.openheadunit.R
 /**
  * Paints the Horizon home for day or dusk and keeps it so: the scene, the type, the glass. The
  * cards' content stays BentoHomeController's, CarPlayHomeCard's and HomeFragment's; this only owns
- * colours and backgrounds, and whether the Android Auto button shows ([HorizonPhones]).
+ * colours and backgrounds. CarPlay and Android Auto both always show (2.5.1): guessing the phone
+ * from USB and Bluetooth was wrong too often, and the driver knows which phone is in the car.
  */
 class HorizonDecor(private val root: View) {
 
     private val context = root.context
     private val density = context.resources.displayMetrics.density
     private var watcher: HorizonLook.Watcher? = null
-    private var phones: HorizonPhones? = null
 
     fun apply() {
         // Keep CarPlayHomeCard from repainting the CarPlay button's background with the other looks'.
         root.findViewById<View>(R.id.carplay_card)?.setTag(R.id.neon_keep_background, true)
+        root.findViewById<View>(R.id.home_primary_card)?.setTag(R.id.neon_keep_background, true)
         watcher = HorizonLook.Watcher(context) { night -> paint(night) }.also { it.start() }
-        phones = HorizonPhones(root).also { it.start() }
     }
 
     fun stop() {
         watcher?.stop(); watcher = null
-        phones?.stop(); phones = null
     }
 
     private fun paint(night: Boolean) {
@@ -60,8 +59,21 @@ class HorizonDecor(private val root: View) {
         // Status dot
         root.findViewById<View>(R.id.horizon_status_dot)?.background =
             GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(READY) }
+        // Android Auto: a glass pill beside the cream CarPlay one, in the scene's ink. HomeUiHelper
+        // repaints its lines on every connection change; the tag tells it which colour to use.
+        root.findViewById<View>(R.id.home_primary_card)?.apply {
+            background = glass(night, 999f, strong = true)
+            setTag(R.id.horizon_card_ink, text)
+        }
+        root.findViewById<View>(R.id.home_primary_content)?.apply {
+            setPadding((14 * density).toInt(), paddingTop, (28 * density).toInt(), paddingBottom)
+        }
+        root.findViewById<TextView>(R.id.tv_aa_label)?.apply { setTextColor(text); textSize = 18f }
+        root.findViewById<TextView>(R.id.aurora_aa_hint)?.setTextColor(soft)
+        root.findViewById<View>(R.id.tv_aa_ring)?.background =
+            GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(withAlpha(text, 0.14f)) }
+        tint(R.id.tv_aa_icon, text)
         artPlaceholder(night)
-        phones?.night = night
     }
 
     /** A colour filter, not a tint list: it survives the controller swapping the icon (play / pause). */

@@ -74,6 +74,13 @@ object OpenHeadunitFlags {
     @Volatile var microphoneGainDb: Float = 16f
 
     /**
+     * End every H.264 frame with an access unit delimiter
+     * ([com.shilapi.xcertplay.media.MediaCodecSupport.withFrameEndMarker]) so decoders that wait for the
+     * next frame before finishing one (the 3XO's Allwinner) show it at once. Read per frame.
+     */
+    @Volatile var frameEndMarker: Boolean = true
+
+    /**
      * Where CarPlay's car icon (the dock's "back to the car" button) goes: the host's own home, the same
      * screen its Home button opens. Null keeps DiPlay's behaviour, Android's launcher.
      */

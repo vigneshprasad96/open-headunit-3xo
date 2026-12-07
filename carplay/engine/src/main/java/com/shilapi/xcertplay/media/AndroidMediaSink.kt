@@ -963,6 +963,9 @@ private class VideoDecoder(
     private var startedPictureOrder = false
     private var submittedFrameLogged = false
     private var duplicateConfigLogged = false
+    // Open Headunit: whether frames currently get the frame end marker, and whether this stream gave it up.
+    private var frameEndMarkerLogged = false
+    private var frameEndMarkerRefused = false
     private var failureReports = 0
     private val referenceChain = VideoReferenceChain()
     private val backlogRecovery = VideoBacklogRecovery()
@@ -1112,8 +1115,19 @@ private class VideoDecoder(
         }
     }
 
+    /**
+     * A decoder that failed before it showed any frame with the frame end marker does not get it again in
+     * this stream, in case the delimiter is what it choked on.
+     */
+    private fun dropFrameEndMarker(reason: String) {
+        if (!frameEndMarkerLogged || renderedFrameLogged || frameEndMarkerRefused) return
+        frameEndMarkerRefused = true
+        report("frame end marker dropped: $reason before the first frame")
+    }
+
     private fun onJobFailure(stage: String, error: Exception) {
         if (running) Log.e(TAG, "video decoder job failed: $stage", error)
+        dropFrameEndMarker("decoder failed during $stage")
         if (running) reportFailure("stage=$stage", error)
         // MTK vendor failures may surface as CodecException or the broader IllegalStateException.
         // Retire the active experimental mode before recreating the decoder.
@@ -1489,8 +1503,16 @@ private class VideoDecoder(
     }
 
     private fun feed(nalus: ByteArray, receivedNs: Long, presentNs: Long = 0L) {
-        val annexB = MediaCodecSupport.toAnnexB(nalus)
         val config = lastConfig ?: return
+        val plain = MediaCodecSupport.toAnnexB(nalus)
+        // Open Headunit: end each H.264 frame with a delimiter so the decoder finishes it without waiting.
+        val marked = config.codec == VideoCodec.H264 && plain.isNotEmpty() &&
+            com.shilapi.xcertplay.OpenHeadunitFlags.frameEndMarker && !frameEndMarkerRefused
+        val annexB = if (marked) MediaCodecSupport.withFrameEndMarker(plain) else plain
+        if (marked != frameEndMarkerLogged) {
+            frameEndMarkerLogged = marked
+            report("frame end marker ${if (marked) "on" else "off"}")
+        }
         if (outputSurface == null) return
         if (annexB.isEmpty()) { recover("invalid video access unit"); return }
         if (!referenceChain.accepts(annexB, config.codec)) {
@@ -1562,6 +1584,7 @@ private class VideoDecoder(
 
     private fun recover(reason: String) {
         Log.w(TAG, "Video recovery: $reason; waiting for keyframe")
+        dropFrameEndMarker(reason)
         stats.onRecovery()
         report("recovery: $reason; waiting for keyframe")
         // Recreate with codec-specific data: flush can discard CSD before the first output.

@@ -28,6 +28,19 @@ object CarPlaySession {
     private const val PREFS = "carplay_launcher"
     private const val KEY_DROP_BLUETOOTH = "drop_bluetooth_during_carplay"
     private const val KEY_MIC_BOOST = "microphone_boost_db"
+    private const val KEY_FRAME_END_MARKER = "frame_end_marker"
+
+    /**
+     * "Faster CarPlay screen": end each video frame with a marker so the unit's decoder shows it without
+     * waiting for the next one (OpenHeadunitFlags.frameEndMarker). On by default since 2.5.2.
+     */
+    fun frameEndMarker(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_FRAME_END_MARKER, true)
+
+    fun setFrameEndMarker(context: Context, value: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_FRAME_END_MARKER, value).apply()
+        com.shilapi.xcertplay.OpenHeadunitFlags.frameEndMarker = value
+    }
 
     /** "Your voice on calls": the boost on CarPlay's microphone, in dB. The far end found +10 feeble (2026-12-03). */
     val micBoosts = listOf(10, 16, 22)
@@ -158,6 +171,7 @@ object CarPlaySession {
         // CarPlay's own car icon (Mahindra, in its dock) opens the same home as the Home button.
         com.shilapi.xcertplay.OpenHeadunitFlags.carHomeIntent = { ctx -> TopwayForegroundKeeper.homeIntent(ctx) }
         com.shilapi.xcertplay.OpenHeadunitFlags.microphoneGainDb = micBoost(app).toFloat()
+        com.shilapi.xcertplay.OpenHeadunitFlags.frameEndMarker = frameEndMarker(app)
         OpenHeadunitBridge.paintWaitingScreen = { panel, icon, title, lines, buttons ->
             CarPlayScreenDecor.paintWaitingScreen(panel, icon, title, lines, buttons)
         }

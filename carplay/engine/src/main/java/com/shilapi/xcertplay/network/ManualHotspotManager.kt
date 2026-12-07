@@ -117,8 +117,12 @@ class ManualHotspotManager(
         val scanFrequency = if (companion) null else frequencyFromScanResult(localInterface)
         // Open Headunit: TopWay's Android 10 neither reports the hotspot's channel nor lets an app set
         // it, and picks a random one at each start. An iPhone already on another Wi-Fi did not leave
-        // it for channel 0 ("auto"); the driver may say the channel through `iw`.
-        val iwChannel = if (companion) 0 else iwInterfaceChannel(selected.name, onDiagnostic)
+        // it for channel 0 ("auto"); the driver says the channel (hotspotDriverChannel).
+        val iwChannel = if (companion || (apConfiguration?.channel ?: 0) > 0) 0 else hotspotDriverChannel(
+            selected.name,
+            bandLabel = if (expectedBand == ManualHotspotBand.GHZ_5) "5 GHz" else "2.4 GHz",
+            log = onDiagnostic,
+        )
         val channel = observedManualHotspotChannel(
             apChannel = (apConfiguration?.channel ?: 0).takeIf { it > 0 } ?: iwChannel,
             connectionFrequencyMHz = connectionFrequency,

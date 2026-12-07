@@ -94,6 +94,55 @@ object MediaCodecSupport {
         return output
     }
 
+    /**
+     * Open Headunit: an H.264 access unit with an access unit delimiter at its end instead of its start.
+     *
+     * The 3XO's Allwinner decoder (OMX.allwinner.video.decoder.avc) parses its input as one byte stream and
+     * only knows a picture is complete when the next picture's first NAL unit arrives, so each frame waited
+     * for the following one (decode p50 85-210 ms). An AUD after the last slice tells it the picture is
+     * over. As a byte stream this is the same as every access unit starting with an AUD, which H.264
+     * allows; any AUD the iPhone put first is dropped so there are never two in a row.
+     */
+    fun withFrameEndMarker(annexB: ByteArray): ByteArray {
+        var start = 0
+        while (true) {
+            val nal = nalAt(annexB, start) ?: break
+            if (nal.second >= annexB.size || annexB[nal.second].toInt() and 0x1f != AUD_TYPE) break
+            start = nextStartCode(annexB, nal.second)
+        }
+        if (start >= annexB.size) return annexB
+        val output = ByteArray(annexB.size - start + ACCESS_UNIT_DELIMITER.size)
+        annexB.copyInto(output, 0, start, annexB.size)
+        ACCESS_UNIT_DELIMITER.copyInto(output, annexB.size - start)
+        return output
+    }
+
+    /** The start code at [offset] as (offset, first byte after it), or null when there is none there. */
+    private fun nalAt(data: ByteArray, offset: Int): Pair<Int, Int>? = when {
+        offset + 3 <= data.size && data[offset] == 0.toByte() && data[offset + 1] == 0.toByte() &&
+            data[offset + 2] == 1.toByte() -> offset to offset + 3
+        offset + 4 <= data.size && data[offset] == 0.toByte() && data[offset + 1] == 0.toByte() &&
+            data[offset + 2] == 0.toByte() && data[offset + 3] == 1.toByte() -> offset to offset + 4
+        else -> null
+    }
+
+    /** The offset of the first start code at or after [from], or [data]'s size when there is none. */
+    private fun nextStartCode(data: ByteArray, from: Int): Int {
+        var i = from
+        while (i + 3 <= data.size) {
+            if (data[i] == 0.toByte() && data[i + 1] == 0.toByte()) {
+                if (data[i + 2] == 1.toByte()) return i
+                if (i + 4 <= data.size && data[i + 2] == 0.toByte() && data[i + 3] == 1.toByte()) return i
+            }
+            i++
+        }
+        return data.size
+    }
+
+    private const val AUD_TYPE = 9
+    // primary_pic_type 7 (any slice type), then the RBSP stop bit.
+    private val ACCESS_UNIT_DELIMITER = byteArrayOf(0x00, 0x00, 0x00, 0x01, 0x09, 0xf0.toByte())
+
     /** IDR (AVC) or IRAP (HEVC) starts an independently decodable reference chain. */
     fun isRandomAccess(annexB: ByteArray, codec: VideoCodec): Boolean {
         var cursor = 0

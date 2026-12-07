@@ -102,6 +102,10 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
         items.add(toggle("cpLowLatency", R.string.cp_low_latency, R.string.cp_low_latency_desc, CarPlaySettings.lowLatency(c)) {
             CarPlaySettings.setLowLatency(c, it)
         })
+        items.add(toggle("cpFrameEnd", R.string.cp_frame_end, R.string.cp_frame_end_desc,
+            com.andrerinas.openheadunit.carplay.CarPlaySession.frameEndMarker(c)) {
+            com.andrerinas.openheadunit.carplay.CarPlaySession.setFrameEndMarker(c, it)
+        })
 
         // --- Sound and calls ----------------------------------------------------------------
         items.add(SettingItem.CategoryHeader("cpSound", R.string.cp_category_sound))

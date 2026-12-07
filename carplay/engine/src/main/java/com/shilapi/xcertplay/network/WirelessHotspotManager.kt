@@ -102,17 +102,89 @@ internal fun legacyHotspotBandToSoftApBand(band: Int?): Int? = when (band) {
  * echoing the user's desired channel back to the iPhone in 0x5703.
  */
 /**
- * Open Headunit: the channel `iw dev <iface> info` reports ("channel 6 (2437 MHz)"), 0 when it
- * names none. Logs what it read once per call, for units whose driver says nothing.
+ * Open Headunit: the channel the hotspot on [iface] is really on, read from the Wi-Fi driver, 0 when no
+ * source names one within [budgetMillis].
+ *
+ * TopWay's Android 10 picks a random 2.4 GHz channel at every hotspot start and reports none to apps, so
+ * 0x5703 said channel 0 ("auto") and an iPhone already on home Wi-Fi stayed there. Sources, in order:
+ * the driver's Wireless Extensions frequency (SIOCGIWFREQ, no shell; the 3XO's XRadio is a cfg80211
+ * driver), then `iw dev <iface> info`, then the `[in use]` entry of `iw dev <iface> survey dump`, with
+ * iw tried by name and at its usual paths. Retried while the access point is still coming up. Each
+ * source's answer is logged once.
  */
-internal fun iwInterfaceChannel(iface: String, log: (String) -> Unit): Int = runCatching {
-    val process = ProcessBuilder("iw", "dev", iface, "info").redirectErrorStream(true).start()
-    val text = process.inputStream.bufferedReader().use { it.readText() }
-    process.waitFor()
-    val channel = Regex("""channel (\d+)""").find(text)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-    log("hotspot iw info iface=$iface channel=$channel raw=${text.replace(Regex("\\s+"), " ").take(200)}")
-    channel
-}.getOrDefault(0)
+internal fun hotspotDriverChannel(
+    iface: String,
+    bandLabel: String?,
+    log: (String) -> Unit,
+    budgetMillis: Long = 2_500,
+    sleep: (Long) -> Unit = { Thread.sleep(it) },
+): Int {
+    val logged = HashSet<String>()
+    fun note(line: String) { if (logged.add(line)) log(line) }
+    val deadline = System.nanoTime() + budgetMillis * 1_000_000
+    var attempt = 0
+    while (true) {
+        attempt++
+        val reading = runCatching { LegacyHotspotRadio.read(iface, bandLabel) }.getOrNull()
+        val driverChannel = reading?.frequencyMHz?.let(::wifiFrequencyMhzToChannel) ?: 0
+        note("hotspot channel driver iface=$iface channel=$driverChannel" +
+            (reading?.error?.let { " ($it)" } ?: reading?.frequencyMHz?.let { " ($it MHz)" } ?: ""))
+        if (driverChannel > 0) return driverChannel.also { log("hotspot channel $it from the driver after $attempt tries") }
+        val info = runIw(listOf("dev", iface, "info"), ::note)
+        val infoChannel = info?.let(::iwInfoChannel) ?: 0
+        if (info != null) note("hotspot iw info iface=$iface channel=$infoChannel raw=${info.oneLine()}")
+        if (infoChannel > 0) return infoChannel.also { log("hotspot channel $it from iw info after $attempt tries") }
+        val survey = runIw(listOf("dev", iface, "survey", "dump"), ::note)
+        val surveyChannel = survey?.let(::iwSurveyChannel) ?: 0
+        if (survey != null) note("hotspot iw survey iface=$iface channel=$surveyChannel")
+        if (surveyChannel > 0) return surveyChannel.also { log("hotspot channel $it from iw survey after $attempt tries") }
+        if (System.nanoTime() >= deadline) {
+            log("hotspot channel unknown after $attempt tries; 0x5703 says channel 0")
+            return 0
+        }
+        sleep(400)
+    }
+}
+
+/** "channel 6 (2437 MHz), width: 20 MHz" in `iw dev <iface> info`; 0 when it names none. */
+fun iwInfoChannel(text: String): Int {
+    Regex("""channel (\d+)""").find(text)?.groupValues?.get(1)?.toIntOrNull()?.let { if (it > 0) return it }
+    return Regex("""\((\d{4}) MHz\)""").find(text)?.groupValues?.get(1)?.toIntOrNull()
+        ?.let(::wifiFrequencyMhzToChannel) ?: 0
+}
+
+/** The "frequency: 2437 MHz [in use]" entry of `iw dev <iface> survey dump`; 0 when none is in use. */
+fun iwSurveyChannel(text: String): Int =
+    Regex("""frequency:\s*(\d{4}) MHz \[in use\]""").find(text)?.groupValues?.get(1)?.toIntOrNull()
+        ?.let(::wifiFrequencyMhzToChannel) ?: 0
+
+private val IW_PATHS = listOf("iw", "/system/bin/iw", "/vendor/bin/iw", "/system/xbin/iw")
+
+/** Runs iw with [args] from the first path that starts, killing it after 2 s; null when none ran. */
+private fun runIw(args: List<String>, note: (String) -> Unit): String? {
+    for (path in IW_PATHS) {
+        val process = try {
+            ProcessBuilder(listOf(path) + args).redirectErrorStream(true).start()
+        } catch (error: Exception) {
+            note("hotspot iw $path unavailable: ${error.javaClass.simpleName}")
+            continue
+        }
+        return try {
+            val output = StringBuilder()
+            val reader = Thread {
+                runCatching { process.inputStream.bufferedReader().use { output.append(it.readText()) } }
+            }.apply { isDaemon = true; start() }
+            reader.join(2_000)
+            if (reader.isAlive) { note("hotspot iw $path ${args.joinToString(" ")} timed out"); null }
+            else output.toString()
+        } finally {
+            process.destroy()
+        }
+    }
+    return null
+}
+
+private fun String.oneLine(): String = replace(Regex("\\s+"), " ").take(200)
 
 internal fun observedManualHotspotChannel(
     apChannel: Int,

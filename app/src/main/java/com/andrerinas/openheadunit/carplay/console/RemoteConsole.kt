@@ -199,6 +199,15 @@ object RemoteConsole {
                 } ?: response.text("$table: not readable\n")
             }
         },
+        // Finding the headlights (2.5.4): TopWay MCU messages live, and driver files and settings that change.
+        "/tw" to { request, response -> ConsoleProbes.tw(app, request, response) },
+        "/watch" to { request, response -> ConsoleProbes.watch(app, request, response) },
+        // The headlight rule: without src, what is in force; src= sets it (empty clears), mask= and on= optional.
+        "/headlight" to { request, response ->
+            val sensor = com.andrerinas.openheadunit.main.horizon.HeadlightSensor
+            val src = request.query["src"]
+            response.text((if (src == null) sensor.describe() else sensor.setRule(app, src, request.query["mask"], request.query["on"])) + "\n")
+        },
         "/stop" to { _, response ->
             response.text("console switching off\n")
             main.postDelayed({ stop("stopped from the laptop") }, 300)

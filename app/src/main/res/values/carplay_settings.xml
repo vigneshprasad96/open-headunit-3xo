@@ -42,6 +42,8 @@
     <string name="cp_low_latency">Low-latency decoding (experimental)</string>
     <string name="cp_low_latency_desc">Shows each frame as soon as it is decoded. Turn it off if the picture breaks up or freezes.</string>
 
+    <string name="car_wireless_aa">Wireless Android Auto</string>
+    <string name="car_wireless_aa_desc">With the Wireless Helper app on the phone. The phone joins the car\'s hotspot (m3xo) and the helper starts Android Auto. Turning this on shows the wireless options below; USB keeps working.</string>
     <string name="cp_frame_end">Faster CarPlay screen</string>
     <string name="cp_frame_end_desc">Marks the end of every picture so the car shows it straight away instead of waiting for the next one. Turn it off if the picture breaks up or stays black.</string>
     <string name="cp_nav_volume">Navigation voice volume</string>

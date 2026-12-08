@@ -130,7 +130,7 @@ class SettingsFragment : Fragment() {
     // Wireless items here only appear in Basic when the user connects wirelessly (see filterSettings).
     private val basicSettingIds = setOf(
         // General
-        "autoOptimize", "connectionMode", "appLanguage",
+        "autoOptimize", "connectionMode", "carWirelessAa", "helperStrategy", "autoEnableHotspot", "appLanguage",
         // Wireless (shown in Basic only when WiFi is among the selected connection modes).
         // The hotspot entries come along with the transport choice: they only render once Hotspot
         // is picked, and on a device that will not let an app read its hotspot configuration the
@@ -816,6 +816,23 @@ class SettingsFragment : Fragment() {
             nameResId = R.string.connection_mode,
             value = connectionModesLabel(),
             onClick = { showConnectionModeDialog() }
+        ))
+
+        // Open Headunit 3XO: wireless Android Auto through the phone's Wireless Helper (2.5.5). Applies at
+        // once (it decides which rows exist), and keeps the staged copies in step so Save keeps it.
+        items.add(SettingItem.ToggleSettingEntry(
+            stableId = "carWirelessAa",
+            nameResId = R.string.car_wireless_aa,
+            descriptionResId = R.string.car_wireless_aa_desc,
+            isChecked = settings.carWirelessAndroidAuto,
+            onCheckedChanged = { isChecked ->
+                settings.carWirelessAndroidAuto = isChecked
+                pendingWifiConnectionMode = settings.wifiConnectionMode
+                pendingHelperConnectionStrategy = settings.helperConnectionStrategy
+                pendingAutoEnableHotspot = settings.autoEnableHotspot
+                checkChanges()
+                updateSettingsList()
+            }
         ))
 
         // Language Selector

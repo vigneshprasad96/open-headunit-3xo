@@ -1163,9 +1163,29 @@ class Settings(private val context: Context) {
         // reach, so wireless Android Auto cannot start on its own here (a wireless adapter on USB
         // still works, since it looks like a phone). Locking the set hides every wireless and Self
         // Mode setting and keeps the service from bringing wireless up in the background.
-        get() = setOf(ConnectionMode.USB)
+        // Open Headunit 3XO (2.5.5): wireless Android Auto goes through the phone's Wireless Helper app
+        // (no Bluetooth needed), so the car switch "Wireless Android Auto" adds WiFi back.
+        get() = if (carWirelessAndroidAuto) setOf(ConnectionMode.USB, ConnectionMode.WIFI) else setOf(ConnectionMode.USB)
         set(value) {
             prefs.edit().putStringSet("connection-modes", value.map { it.key }.toSet()).apply()
+        }
+
+    /**
+     * The car's "Wireless Android Auto" switch (2.5.5). On: USB and wireless, starting in Wireless
+     * Helper mode on the head unit's own hotspot (the "m3xo" network CarPlay uses), the first time.
+     * The unit's Android Bluetooth is a stand-in and its module has no Android Auto channel, so the
+     * Bluetooth-started Native mode cannot work here; the phone's Wireless Helper app needs none.
+     */
+    var carWirelessAndroidAuto: Boolean
+        get() = prefs.getBoolean("car-wireless-aa", false)
+        set(value) {
+            prefs.edit().putBoolean("car-wireless-aa", value).apply()
+            if (value && !prefs.getBoolean("car-wireless-aa-configured", false)) {
+                wifiConnectionMode = com.andrerinas.openheadunit.connection.wifi.WifiLauncherMode.HELPER
+                helperConnectionStrategy = HelperStrategy.HEADUNIT_HOTSPOT
+                autoEnableHotspot = true
+                prefs.edit().putBoolean("car-wireless-aa-configured", true).apply()
+            }
         }
 
     private fun migrateLegacyConnectionModes(): Set<ConnectionMode> = when (primaryConnection) {

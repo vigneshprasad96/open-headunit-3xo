@@ -12,8 +12,9 @@ import java.util.Calendar
  * Day or dusk for the Horizon home: dusk while the car's headlights are on.
  *
  * Head units like this one pass the car's ILL+ (headlight) wire to Android as Settings.System
- * `car_mode` (0 = off, 1 = on); the app's CAR_SIGNAL night mode reads the same key. Whether this
- * TopWay unit sets it is not confirmed yet; until it does, the clock decides (dusk 18:00-06:30).
+ * `car_mode` (0 = off, 1 = on); the app's CAR_SIGNAL night mode reads the same key. The 3XO has no such
+ * key (2026-12-03), but dims its screen with the headlights, which [HeadlightSensor] reads (2.5.3).
+ * Until either has said anything, the clock decides (dusk 18:00-06:30).
  */
 object HorizonLook {
     private const val KEY = "car_mode"
@@ -28,7 +29,7 @@ object HorizonLook {
     /** Tests and previews: day or dusk regardless of headlights and clock; null in the car. */
     @Volatile var forceNight: Boolean? = null
 
-    fun night(context: Context): Boolean = forceNight ?: headlights(context) ?: run {
+    fun night(context: Context): Boolean = forceNight ?: headlights(context) ?: HeadlightSensor.headlightsOn ?: run {
         val now = Calendar.getInstance()
         val minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
         minute >= DUSK_FROM_MIN || minute < DUSK_UNTIL_MIN
@@ -41,19 +42,24 @@ object HorizonLook {
         private val observer = object : ContentObserver(main) {
             override fun onChange(selfChange: Boolean) = check()
         }
+        private val sensorListener: () -> Unit = { check() }
         private val tick = object : Runnable {
             override fun run() { check(); main.postDelayed(this, 60_000L) }
         }
 
         fun start() {
             runCatching { context.contentResolver.registerContentObserver(Settings.System.getUriFor(KEY), false, observer) }
-            AppLog.i("HorizonLook: headlight signal ${headlights(context)?.let { if (it) "on" else "off" } ?: "not reported (clock decides)"}")
+            HeadlightSensor.addListener(sensorListener)
+            val dimming = HeadlightSensor.headlightsOn?.let { if (it) "on (screen dimmed)" else "off (screen bright)" }
+            AppLog.i("HorizonLook: headlight signal ${headlights(context)?.let { if (it) "on" else "off" }
+                ?: dimming ?: "not known yet (clock decides)"}")
             check()
             main.postDelayed(tick, 60_000L)
         }
 
         fun stop() {
             runCatching { context.contentResolver.unregisterContentObserver(observer) }
+            HeadlightSensor.removeListener(sensorListener)
             main.removeCallbacks(tick)
         }
 

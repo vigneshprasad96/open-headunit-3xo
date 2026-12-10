@@ -70,6 +70,12 @@
     <string name="cp_fps_counter_desc">Shows frames per second in a corner of CarPlay.</string>
     <string name="cp_debug_logs">Detailed CarPlay logs</string>
     <string name="cp_debug_logs_desc">Writes more detail to the CarPlay log, for a report.</string>
+    <string name="cp_copy_logs">Copy logs to USB</string>
+    <string name="cp_copy_logs_desc">Plug in the pendrive first. Saves every drive log, crash and setting in one zip for checking on a computer.</string>
+    <string name="cp_copy_logs_working">Copying the logs…</string>
+    <string name="cp_copy_logs_usb">Saved on the pendrive:\n%1$s\n(%2$d KB). You can take the pendrive out now.</string>
+    <string name="cp_copy_logs_downloads">The pendrive could not be written to, so the logs were saved on the head unit in\n%1$s\nCopy that file to the pendrive with the file manager (Download folder).</string>
+    <string name="cp_copy_logs_failed">Could not copy the logs: %1$s</string>
     <string name="cp_report">Save a CarPlay report</string>
     <string name="cp_report_desc">CarPlay\'s state, settings and recent log, saved to Downloads/OpenHeadunit.</string>
     <string name="cp_report_saving">Saving the CarPlay report…</string>

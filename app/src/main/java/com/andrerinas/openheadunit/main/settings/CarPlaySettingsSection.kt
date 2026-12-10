@@ -175,6 +175,12 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
             onClick = { saveReport() },
         ))
         items.add(SettingItem.SettingEntry(
+            stableId = "cpCopyLogs",
+            nameResId = R.string.cp_copy_logs,
+            value = c.getString(R.string.cp_copy_logs_desc),
+            onClick = { copyLogs() },
+        ))
+        items.add(SettingItem.SettingEntry(
             stableId = "cpConsole",
             nameResId = R.string.console_title,
             value = RemoteConsoleDialog.status(c),
@@ -384,6 +390,32 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
 
     private fun navLabel(db: Int): String =
         if (db == 0) context.getString(R.string.cp_nav_volume_full) else context.getString(R.string.cp_nav_volume_value, db)
+
+    /** "Copy logs to USB" (2.5.7): the zip goes to the pendrive, or to Download/OpenHeadunit when none is writable. */
+    private fun copyLogs() {
+        val app = context.applicationContext
+        val host = activity()
+        ToastUtils.showToast(app, app.getString(R.string.cp_copy_logs_working), Toast.LENGTH_SHORT, force = true)
+        Thread({
+            val result = runCatching { com.andrerinas.openheadunit.carplay.LogExport.export(app) }
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                val message = result.fold(
+                    onSuccess = { r ->
+                        if (r.onUsb) app.getString(R.string.cp_copy_logs_usb, r.where, r.bytes / 1024)
+                        else app.getString(R.string.cp_copy_logs_downloads, r.where)
+                    },
+                    onFailure = { e ->
+                        AppLog.e("CarPlay settings: copy logs failed: ${e.message}")
+                        app.getString(R.string.cp_copy_logs_failed, e.message ?: e.javaClass.simpleName)
+                    },
+                )
+                if (host != null && !host.isFinishing) {
+                    android.app.AlertDialog.Builder(host).setTitle(R.string.cp_copy_logs)
+                        .setMessage(message).setPositiveButton(android.R.string.ok, null).show()
+                } else ToastUtils.showToast(app, message, Toast.LENGTH_LONG, force = true)
+            }
+        }, "copy-logs").start()
+    }
 
     private fun saveReport() {
         val app = context.applicationContext

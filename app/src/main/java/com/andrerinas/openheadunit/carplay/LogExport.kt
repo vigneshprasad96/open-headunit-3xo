@@ -44,7 +44,12 @@ object LogExport {
             val target = File(dir, name)
             val ok = runCatching {
                 dir.mkdirs()
-                target.outputStream().use { writeZip(app, it, stamp, tried) }
+                java.io.FileOutputStream(target).use { out ->
+                    writeZip(app, NonClosing(out), stamp, tried)
+                    out.flush()
+                    // A USB drive caches writes: without this the file was 0 bytes once unplugged (2.5.7).
+                    out.fd.sync()
+                }
                 target.length() > 0
             }.getOrElse { tried.add("${dir.path}: ${it.javaClass.simpleName} ${it.message}"); false }
             if (ok) {
@@ -91,6 +96,12 @@ object LogExport {
                 else -> true
             }
         }.map { File(it, "OpenHeadunit-logs") }
+    }
+
+    /** Lets the zip finish (and close its own stream) while the file stays open for the sync. */
+    private class NonClosing(out: OutputStream) : java.io.FilterOutputStream(out) {
+        override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
+        override fun close() = flush()
     }
 
     private fun writeZip(context: Context, out: OutputStream, stamp: String, tried: List<String>) {

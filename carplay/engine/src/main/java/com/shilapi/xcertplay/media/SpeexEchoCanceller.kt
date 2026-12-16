@@ -45,8 +45,13 @@ internal class SpeexEchoCanceller private constructor(
 
     companion object {
         private const val TAG = "xcertplay-usb"
-        private const val ECHO_SUPPRESS_DB = -50
-        private const val ECHO_SUPPRESS_ACTIVE_DB = -25
+        /**
+         * Residual-echo suppression, normal and while the caller talks: (-50, -25) since 2.4.9 ("strong"),
+         * Speex's own defaults (-40, -15) as "normal" (2.6.0). Strong suppression also turns the driver
+         * down while the caller is talking; the callers found the driver too quiet.
+         */
+        private fun suppression(): Pair<Int, Int> =
+            if (com.shilapi.xcertplay.OpenHeadunitFlags.echoSuppression == "normal") -40 to -15 else -50 to -25
 
         val available: Boolean by lazy {
             runCatching { System.loadLibrary("speex_echo"); true }
@@ -59,7 +64,9 @@ internal class SpeexEchoCanceller private constructor(
             if (!available || frameSamples <= 0) return null
             val filter = maxOf(frameSamples, sampleRate * tailMillis / 1000)
             val handle = runCatching {
-                nativeCreate(frameSamples, filter, sampleRate, ECHO_SUPPRESS_DB, ECHO_SUPPRESS_ACTIVE_DB)
+                val (suppress, active) = suppression()
+                Log.i(TAG, "echo canceller suppression=$suppress dB, $active dB while the caller talks")
+                nativeCreate(frameSamples, filter, sampleRate, suppress, active)
             }.getOrDefault(0L)
             return if (handle == 0L) null else SpeexEchoCanceller(handle, frameSamples)
         }

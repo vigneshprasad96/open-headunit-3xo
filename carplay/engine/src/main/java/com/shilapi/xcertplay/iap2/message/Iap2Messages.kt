@@ -163,7 +163,9 @@ object Iap2WirelessMessages {
         string(1, ssid)
         string(2, passphrase)
         u8(3, securityType)
-        u8(4, channel)
+        // Open Headunit (2.6.0): an unknown channel is left out instead of sent as 0, as upstream Open
+        // Headunit does; the 3XO's XRadio driver reports no AP channel (EINVAL, iw shows none).
+        if (channel in 1..0xff) u8(4, channel)
     }
 
     fun wifiInformation(frame: Iap2Frame): Iap2WifiInformation {

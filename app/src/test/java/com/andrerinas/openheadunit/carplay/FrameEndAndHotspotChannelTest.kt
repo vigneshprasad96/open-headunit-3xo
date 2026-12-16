@@ -65,3 +65,14 @@ class FrameEndAndHotspotChannelTest {
         assertEquals(0, iwSurveyChannel("Survey data from wlan0\n\tfrequency:\t\t\t2412 MHz"))
     }
 }
+
+class WifiConfigurationChannelTest {
+    private fun frame(channel: Int) = com.shilapi.xcertplay.iap2.message.Iap2WirelessMessages
+        .accessoryWiFiConfiguration("m3xo", "password1", channel, 2)
+
+    @Test fun unknownChannelIsLeftOut() {
+        // Parameter 4 (channel) is 5 bytes on the wire: 2 length, 2 id, 1 value.
+        assertEquals(frame(6).payload.size - 5, frame(0).payload.size)
+        assertEquals(6, frame(6).payload.last().toInt())
+    }
+}

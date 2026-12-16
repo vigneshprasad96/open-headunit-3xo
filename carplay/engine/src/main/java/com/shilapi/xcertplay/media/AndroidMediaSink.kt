@@ -1348,6 +1348,10 @@ private class VideoDecoder(
             codecName = createdName.ifEmpty { codecName }
             mtkMode = appliedMtkDecoderMode(attempt.mtkMode, createdName)
             val format = buildFormat(mime, csd, attempt, mtkMode)
+            // Open Headunit (2.6.0): Allwinner decoders can SIGABRT in CodecLooper when adaptive playback
+            // reconfigures the surface (upstream Open Headunit's VideoDecoder sets this; our Android Auto
+            // decoder already did, CarPlay's did not). A crash candidate on the 3XO's T3.
+            if (createdName.contains("allwinner", ignoreCase = true)) format.setInteger("adaptive-playback", 0)
             phase = "configure"
             phaseStartNs = System.nanoTime()
             val lowLatency = attempt.tuned && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&

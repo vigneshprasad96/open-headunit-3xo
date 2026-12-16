@@ -121,6 +121,15 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
             com.andrerinas.openheadunit.carplay.CarPlaySession.setMicBoost(c, boosts[it])
         })
 
+        val session = com.andrerinas.openheadunit.carplay.CarPlaySession
+        val channelLabels = listOf(R.string.cp_mic_channel_auto, R.string.cp_mic_channel_left, R.string.cp_mic_channel_right,
+            R.string.cp_mic_channel_mix, R.string.cp_mic_channel_mono).map { c.getString(it) }
+        items.add(choice("cpMicChannel", R.string.cp_mic_channel, channelLabels,
+            session.micChannels.indexOf(session.micChannel(c))) { session.setMicChannel(c, session.micChannels[it]) })
+        val suppressionLabels = listOf(R.string.cp_echo_suppression_strong, R.string.cp_echo_suppression_normal).map { c.getString(it) }
+        items.add(choice("cpEchoSuppression", R.string.cp_echo_suppression, suppressionLabels,
+            session.echoSuppressions.indexOf(session.echoSuppression(c))) { session.setEchoSuppression(c, session.echoSuppressions[it]) })
+
         val buffers = CarPlaySettings.musicBuffers
         items.add(choice("cpMusicBuffer", R.string.cp_music_buffer,
             buffers.map { c.getString(R.string.cp_music_buffer_value, it) }, buffers.indexOf(CarPlaySettings.musicBuffer(c)),

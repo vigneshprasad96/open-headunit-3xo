@@ -29,6 +29,32 @@ object CarPlaySession {
     private const val KEY_DROP_BLUETOOTH = "drop_bluetooth_during_carplay"
     private const val KEY_MIC_BOOST = "microphone_boost_db"
     private const val KEY_FRAME_END_MARKER = "frame_end_marker"
+    private const val KEY_MIC_CHANNEL = "microphone_channel"
+    private const val KEY_ECHO_SUPPRESSION = "echo_suppression"
+
+    /** "Microphone channel" (2.6.0): auto / left / right / mix / mono. See OpenHeadunitFlags.microphoneChannel. */
+    val micChannels = listOf("auto", "left", "right", "mix", "mono")
+
+    fun micChannel(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_MIC_CHANNEL, "auto")!!
+            .takeIf { it in micChannels } ?: "auto"
+
+    fun setMicChannel(context: Context, value: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_MIC_CHANNEL, value).apply()
+        com.shilapi.xcertplay.OpenHeadunitFlags.microphoneChannel = value
+    }
+
+    /** "Echo suppression" (2.6.0): strong (-50/-25 dB, as since 2.4.9) or normal (-40/-15 dB). */
+    val echoSuppressions = listOf("strong", "normal")
+
+    fun echoSuppression(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ECHO_SUPPRESSION, "strong")!!
+            .takeIf { it in echoSuppressions } ?: "strong"
+
+    fun setEchoSuppression(context: Context, value: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_ECHO_SUPPRESSION, value).apply()
+        com.shilapi.xcertplay.OpenHeadunitFlags.echoSuppression = value
+    }
 
     /**
      * "Faster CarPlay screen": end each video frame with a marker so the unit's decoder shows it without
@@ -172,6 +198,8 @@ object CarPlaySession {
         com.shilapi.xcertplay.OpenHeadunitFlags.carHomeIntent = { ctx -> TopwayForegroundKeeper.homeIntent(ctx) }
         com.shilapi.xcertplay.OpenHeadunitFlags.microphoneGainDb = micBoost(app).toFloat()
         com.shilapi.xcertplay.OpenHeadunitFlags.frameEndMarker = frameEndMarker(app)
+        com.shilapi.xcertplay.OpenHeadunitFlags.microphoneChannel = micChannel(app)
+        com.shilapi.xcertplay.OpenHeadunitFlags.echoSuppression = echoSuppression(app)
         OpenHeadunitBridge.paintWaitingScreen = { panel, icon, title, lines, buttons ->
             CarPlayScreenDecor.paintWaitingScreen(panel, icon, title, lines, buttons)
         }

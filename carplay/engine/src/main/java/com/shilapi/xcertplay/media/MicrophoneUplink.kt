@@ -58,12 +58,17 @@ internal class MicrophoneUplink(
     @Volatile private var effects: List<AudioEffect> = emptyList()
     @Volatile private var echoCanceller: CallEchoCanceller? = null
     private val echoStats = CallEchoStats(config.sampleRate)
+    // Open Headunit (2.6.0): stereo capture with the car microphone's channel kept, for mono configs.
+    @Volatile private var channelPicker: MicChannelPicker? = null
     private var thread: Thread? = null
 
     fun start(): Boolean {
         if (!running.compareAndSet(false, true)) return true
 
-        val channelMask = if (config.channels >= 2) {
+        val pickMode = if (config.channels == 1) {
+            MicChannelPicker.mode(com.shilapi.xcertplay.OpenHeadunitFlags.microphoneChannel)
+        } else null
+        var channelMask = if (config.channels >= 2 || pickMode != null) {
             AndroidAudioFormat.CHANNEL_IN_STEREO
         } else {
             AndroidAudioFormat.CHANNEL_IN_MONO
@@ -116,7 +121,11 @@ internal class MicrophoneUplink(
         }
         val bufferSize = maxOf(minBuffer * 2, config.frameBytes * 4)
         // Some head units throw on VOICE_RECOGNITION at build(); VOICE_COMMUNICATION works there.
-        val nextRecorder = createRecorder(source, channelMask, bufferSize)
+        // Open Headunit: a unit that refuses stereo records mono as before.
+        val stereoRecorder = if (pickMode != null) createRecorder(source, channelMask, bufferSize) else null
+        if (pickMode != null && stereoRecorder == null) channelMask = AndroidAudioFormat.CHANNEL_IN_MONO
+        channelPicker = if (stereoRecorder != null && pickMode != null) MicChannelPicker(pickMode) else null
+        val nextRecorder = stereoRecorder ?: createRecorder(source, channelMask, bufferSize)
             ?: if (source == MediaRecorder.AudioSource.VOICE_RECOGNITION) {
                 stats.useSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
                 createRecorder(MediaRecorder.AudioSource.VOICE_COMMUNICATION, channelMask, bufferSize)
@@ -162,7 +171,8 @@ internal class MicrophoneUplink(
                     "type=${d.type} name=${d.productName} address=${d.address} id=${d.id}"
                 }
                 Log.i(TAG, "microphone inputs: [$inputs] routed=${nextRecorder.routedDevice?.let { "type=${it.type} id=${it.id}" }} " +
-                    "gain=${com.shilapi.xcertplay.OpenHeadunitFlags.microphoneGainDb} dB")
+                    "gain=${com.shilapi.xcertplay.OpenHeadunitFlags.microphoneGainDb} dB " +
+                    "capture=${if (channelPicker != null) "stereo, channel ${com.shilapi.xcertplay.OpenHeadunitFlags.microphoneChannel}" else "mono"}")
             }
             thread = Thread({ capture(nextRecorder, nextSocket) }, "carplay-mic").apply {
                 isDaemon = true
@@ -289,7 +299,12 @@ internal class MicrophoneUplink(
     private fun capture(recorder: AudioRecord, socket: DatagramSocket) {
         runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO) }
         val frame = ByteArray(config.frameBytes)
-        val readBuffer = ByteArray(maxOf(frame.size, MIN_READ_BYTES))
+        val picker = channelPicker
+        // Stereo reads carry twice the bytes of the mono frames they become.
+        val readBuffer = ByteArray(maxOf(frame.size, MIN_READ_BYTES) * if (picker != null) 2 else 1)
+        val monoBuffer = if (picker != null) ByteArray(readBuffer.size / 2) else readBuffer
+        var pickerLogged = false
+        var nextPickerLogNs = System.nanoTime() + PICKER_LOG_NS
         val counters = MicrophoneCounters()
         val routeInfo = { routeType(recorder) }
         val ownSession = recorder.audioSessionId
@@ -304,8 +319,19 @@ internal class MicrophoneUplink(
         try {
             while (running.get()) {
                 stats.reading()
-                val count = recorder.read(readBuffer, 0, readBuffer.size, AudioRecord.READ_BLOCKING)
-                stats.read(count)
+                val raw = recorder.read(readBuffer, 0, readBuffer.size, AudioRecord.READ_BLOCKING)
+                stats.read(raw)
+                val count = if (raw > 0 && picker != null) picker.toMono(readBuffer, raw, monoBuffer) else raw
+                if (picker != null && raw > 0) {
+                    val now = System.nanoTime()
+                    if ((picker.decided && !pickerLogged) || now >= nextPickerLogNs) {
+                        pickerLogged = pickerLogged || picker.decided
+                        nextPickerLogNs = now + PICKER_LOG_NS
+                        val line = "Microphone: channels ${picker.summary()}"
+                        Log.i(TAG, line)
+                        runCatching { onDiagnostic(line) }
+                    }
+                }
                 if (count > 0) clock?.read(recorder, count / 2)
                 if (count < 0) {
                     if (running.get()) {
@@ -349,7 +375,7 @@ internal class MicrophoneUplink(
                 var offset = 0
                 while (offset < count && running.get()) {
                     val copied = minOf(frame.size - filled, count - offset)
-                    readBuffer.copyInto(frame, filled, offset, offset + copied)
+                    monoBuffer.copyInto(frame, filled, offset, offset + copied)
                     filled += copied
                     offset += copied
                     if (filled == frame.size) {
@@ -390,6 +416,7 @@ internal class MicrophoneUplink(
                 stats.failure(MicrophoneFailureStage.CAPTURE, error)
             }
         } finally {
+            picker?.let { Log.i(TAG, "Microphone: channels at the end ${it.summary()}") }
             stats.flush(ended = true, routeType = routeInfo, silence = silence)
             running.set(false)
             release()
@@ -542,6 +569,8 @@ internal class MicrophoneUplink(
     private companion object {
         const val TAG = "xcertplay-usb"
         const val MIN_READ_BYTES = 2_048
+        /** How often the microphone's channel levels are logged during a call. */
+        const val PICKER_LOG_NS = 30_000_000_000L
         const val CLOSE_JOIN_MILLIS = 500L
         const val ECHO_TAIL_MILLIS = 250
         const val ECHO_REFERENCE_LEAD_NS = 30_000_000L

@@ -74,6 +74,16 @@ object OpenHeadunitFlags {
     @Volatile var microphoneGainDb: Float = 16f
 
     /**
+     * Which microphone channel CarPlay calls and Siri send (2.6.0): "auto" records stereo and keeps the louder
+     * side once the call has had sound, "left"/"right"/"mix" force it, "mono" records mono as before 2.6.0.
+     * The car's own Bluetooth records its calls in stereo from the same source. Read when capture starts.
+     */
+    @Volatile var microphoneChannel: String = "auto"
+
+    /** Call echo suppression (2.6.0): "strong" (-50/-25 dB, since 2.4.9) or "normal" (Speex's -40/-15 dB). */
+    @Volatile var echoSuppression: String = "strong"
+
+    /**
      * End every H.264 frame with an access unit delimiter
      * ([com.shilapi.xcertplay.media.MediaCodecSupport.withFrameEndMarker]) so decoders that wait for the
      * next frame before finishing one (the 3XO's Allwinner) show it at once. Read per frame.

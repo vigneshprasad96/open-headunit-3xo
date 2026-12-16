@@ -51,6 +51,15 @@
     <string name="cp_mic_boost_normal">Normal (+10 dB)</string>
     <string name="cp_mic_boost_loud">Loud (+16 dB)</string>
     <string name="cp_mic_boost_louder">Louder (+22 dB)</string>
+    <string name="cp_mic_channel">Microphone channel</string>
+    <string name="cp_mic_channel_auto">Automatic (the louder side)</string>
+    <string name="cp_mic_channel_left">Left</string>
+    <string name="cp_mic_channel_right">Right</string>
+    <string name="cp_mic_channel_mix">Both mixed</string>
+    <string name="cp_mic_channel_mono">Mono (as before 2.6.0)</string>
+    <string name="cp_echo_suppression">Echo suppression on calls</string>
+    <string name="cp_echo_suppression_strong">Strong (as before 2.6.0)</string>
+    <string name="cp_echo_suppression_normal">Normal (your voice stays louder while the caller talks)</string>
     <string name="cp_nav_volume_full">Full</string>
     <string name="cp_nav_volume_value">%1$d dB</string>
     <string name="cp_music_buffer">Music buffer</string>

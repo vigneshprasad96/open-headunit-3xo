@@ -30,6 +30,15 @@ object CarPlaySession {
     private const val KEY_MIC_BOOST = "microphone_boost_db"
     private const val KEY_FRAME_END_MARKER = "frame_end_marker"
     private const val KEY_MIC_CHANNEL = "microphone_channel"
+    private const val KEY_SHOW_ALL = "show_all_carplay_settings"
+
+    /** "Show every CarPlay setting" (2.6.0): off shows only the everyday rows of the CarPlay tab. */
+    fun showAllSettings(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_SHOW_ALL, false)
+
+    fun setShowAllSettings(context: Context, value: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_SHOW_ALL, value).apply()
+    }
     private const val KEY_ECHO_SUPPRESSION = "echo_suppression"
 
     /** "Microphone channel" (2.6.0): auto / left / right / mix / mono. See OpenHeadunitFlags.microphoneChannel. */

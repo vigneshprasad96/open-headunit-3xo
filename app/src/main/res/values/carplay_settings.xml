@@ -79,6 +79,8 @@
     <string name="cp_fps_counter_desc">Shows frames per second in a corner of CarPlay.</string>
     <string name="cp_debug_logs">Detailed CarPlay logs</string>
     <string name="cp_debug_logs_desc">Writes more detail to the CarPlay log, for a report.</string>
+    <string name="cp_show_all">Show every CarPlay setting</string>
+    <string name="cp_show_all_desc">Wireless route, hotspot, picture, buffers, echo cancelling and the other options used to get CarPlay working on this car. Off: only the everyday ones above.</string>
     <string name="cp_copy_logs">Copy logs to USB</string>
     <string name="cp_copy_logs_desc">Plug in the pendrive first. Saves every drive log, crash and setting in one zip for checking on a computer.</string>
     <string name="cp_copy_logs_working">Copying the logs…</string>

@@ -195,7 +195,42 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
             value = RemoteConsoleDialog.status(c),
             onClick = { activity()?.let { RemoteConsoleDialog.show(it) { refresh() } } },
         ))
-        return items
+        val showAll = com.andrerinas.openheadunit.carplay.CarPlaySession.showAllSettings(c)
+        val shown = if (showAll) items else essentials(items)
+        return shown + toggle("cpShowAll", R.string.cp_show_all, R.string.cp_show_all_desc, showAll) {
+            com.andrerinas.openheadunit.carplay.CarPlaySession.setShowAllSettings(c, it)
+        }
+    }
+
+    /**
+     * Open Headunit 3XO (2.6.0): what is left once the trials are over. Everything proven in the car is now
+     * the saved value (wireless route, hotspot, buffers, echo cancelling...), so only the everyday choices
+     * and the two help tools stay; "Show every CarPlay setting" brings the rest back, unchanged. A section
+     * header stays only when something of its section does.
+     */
+    private fun essentials(items: List<SettingItem>): List<SettingItem> {
+        val kept = ArrayList<SettingItem>()
+        var header: SettingItem? = null
+        for (item in items) {
+            when {
+                item is SettingItem.CategoryHeader -> header = item
+                item.stableId in ESSENTIAL_IDS -> {
+                    header?.let { kept.add(it) }
+                    header = null
+                    kept.add(item)
+                }
+            }
+        }
+        return kept
+    }
+
+    private companion object {
+        val ESSENTIAL_IDS = setOf(
+            "cpNoIdentity", "cpwWireless",
+            "cpNightMode", "cpSize",
+            "cpNavVolume", "cpMicBoost", "cpMicChannel", "cpEchoSuppression",
+            "cpCopyLogs", "cpConsole",
+        )
     }
 
     /**

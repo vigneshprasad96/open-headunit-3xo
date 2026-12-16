@@ -1,0 +1,300 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- Open Headunit 3XO home, round 3 (2026-12-02). home.html?v=A|B|C&t=dusk|day. 1280x480, 1 px = 1 dp. -->
+<style>
+  @font-face { font-family: Inter; font-weight: 300; src: url(fonts/inter_light.ttf); }
+  @font-face { font-family: Inter; font-weight: 400; src: url(fonts/inter_regular.ttf); }
+  @font-face { font-family: Inter; font-weight: 500; src: url(fonts/inter_medium.ttf); }
+  @font-face { font-family: Inter; font-weight: 600; src: url(fonts/inter_semibold.ttf); }
+  @font-face { font-family: Inter; font-weight: 700; src: url(fonts/inter_bold.ttf); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1280px; height: 480px; overflow: hidden; background: #0f0b18; }
+  body { font-family: Inter, sans-serif; color: #fff7ee; -webkit-font-smoothing: antialiased; }
+  .abs { position: absolute; }
+  .scene { position: absolute; inset: 0; }
+  .clock { font-weight: 300; letter-spacing: -3px; line-height: 1; }
+  .clock small { font-size: 0.34em; font-weight: 400; letter-spacing: 0; margin-left: 6px; opacity: .75; }
+  .date { font-size: 18px; font-weight: 400; opacity: .78; margin-top: 8px; letter-spacing: .2px; }
+  .glass { background: rgba(20, 12, 30, .38); border: 1px solid rgba(255, 236, 220, .14); border-radius: 22px; }
+  .glass-solid { background: rgba(24, 16, 34, .72); border: 1px solid rgba(255, 236, 220, .10); border-radius: 22px; }
+  .btn { display: flex; align-items: center; justify-content: center; border-radius: 999px; }
+  .iconbtn { width: 56px; height: 56px; border-radius: 18px; display: flex; align-items: center; justify-content: center; }
+  .label { font-size: 13px; font-weight: 500; letter-spacing: 1.6px; text-transform: uppercase; opacity: .6; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #9be3a8; display: inline-block; margin-right: 8px; box-shadow: 0 0 8px rgba(155,227,168,.7); }
+  svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .np-title { font-size: 19px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np-artist { font-size: 15px; font-weight: 400; opacity: .7; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ctl { display: flex; align-items: center; gap: 18px; }
+  .play { width: 48px; height: 48px; border-radius: 50%; background: #fff3e6; color: #2a1830; display: flex; align-items: center; justify-content: center; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+// ---------- deterministic randomness ----------
+let seed = 7;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+const lerp = (a, b, t) => a + (b - a) * t;
+const P = (x, y) => `${x.toFixed(1)},${y.toFixed(1)}`;
+
+// ---------- palettes: flat gouache bands, warm dusk or soft day ----------
+const PALETTES = {
+  dusk: {
+    sky: ['#1d1636', '#2c1d48', '#46275a', '#6b3263', '#9a4466', '#cf6a63', '#ee9a6e', '#f7c48f'],
+    sun: '#fff0cf', glow: 'rgba(255,214,160,.30)',
+    far: '#5a2f5c', mid: '#3c2148', sea: ['#3a2450', '#2a1a3d', '#1c1229'],
+    glint: '#ffd9a8', palm: '#150d1d', land: '#1a1022', birds: '#2a1730',
+  },
+  day: {
+    sky: ['#f6d9c2', '#f8dcc0', '#f9ddb8', '#fadfb2', '#fbe2ad', '#fbd9a0', '#f8c891', '#f3b383'],
+    sun: '#fff6e4', glow: 'rgba(255,240,210,.45)',
+    far: '#e0a58f', mid: '#c98877', sea: ['#a9bccb', '#94abbd', '#7f98ad'],
+    glint: '#fff1d8', palm: '#3b2a33', land: '#4a333b', birds: '#7a5560',
+  },
+};
+
+// A wavy horizontal edge, for painted band boundaries.
+function wave(y, w, amp, freq, phase) {
+  let d = '';
+  for (let x = 0; x <= w + 16; x += 16) {
+    const yy = y + Math.sin(x / w * Math.PI * freq + phase) * amp + Math.sin(x / 37 + phase * 3) * amp * .35;
+    d += (x === 0 ? 'M' : 'L') + P(x, yy);
+  }
+  return d;
+}
+
+// One palm: tapered curved trunk; arching fronds that rise then droop, leaflets hanging below.
+function palm(bx, by, h, lean, s, color) {
+  const tx = bx + lean * h, ty = by - h;
+  const cx = bx + lean * h * 0.1, cy = by - h * 0.6;
+  const q = (t) => ({ x: (1 - t) ** 2 * bx + 2 * (1 - t) * t * cx + t * t * tx, y: (1 - t) ** 2 * by + 2 * (1 - t) * t * cy + t * t * ty });
+  const left = [], right = [];
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24, p = q(t), p2 = q(Math.min(1, t + 0.01));
+    const dx = p2.x - p.x, dy = p2.y - p.y, len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len, w = lerp(8.5, 4, t) * s * (1 + (i % 3 === 0 ? 0.06 : 0));
+    left.push(P(p.x + nx * w, p.y + ny * w)); right.unshift(P(p.x - nx * w, p.y - ny * w));
+  }
+  let out = `<path d="M${left.join('L')}L${right.join('L')}Z" fill="${color}"/>`;
+  const angles = [-176, -152, -128, -106, -84, -62, -40, -18, -2, 178, 160, 18];
+  for (const deg of angles) {
+    const a = (deg + (rnd() - .5) * 10) * Math.PI / 180;
+    const L = (84 + rnd() * 26) * s;
+    const ca = Math.cos(a), sa = Math.sin(a), horiz = Math.abs(ca);
+    const ex = tx + ca * L, ey = ty + sa * L * 0.5 + L * 0.5 * Math.pow(horiz, 1.6);
+    const mx = tx + ca * L * 0.55, my = ty + sa * L * 0.6 - L * 0.24;
+    const sp = (t) => ({ x: (1 - t) ** 2 * tx + 2 * (1 - t) * t * mx + t * t * ex, y: (1 - t) ** 2 * ty + 2 * (1 - t) * t * my + t * t * ey });
+    out += `<path d="M${P(tx, ty)}Q${P(mx, my)} ${P(ex, ey)}" stroke="${color}" stroke-width="${(2.4 * s).toFixed(1)}" fill="none" stroke-linecap="round"/>`;
+    let d = '';
+    for (let k = 0; k < 16; k++) {
+      const t = 0.1 + k / 17, p = sp(t), p2 = sp(Math.min(1, t + 0.02));
+      const dx = p2.x - p.x, dy = p2.y - p.y, len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len, uy = dy / len;
+      const ll = (13 * Math.sin(Math.PI * (0.12 + t * 0.85)) + 3) * s;
+      // hanging leaflet: forward along the spine and down with gravity
+      let hx = ux * 0.75, hy = uy * 0.75 + 0.55; let hl = Math.hypot(hx, hy); hx /= hl; hy /= hl;
+      d += `M${P(p.x, p.y)}Q${P(p.x + hx * ll * 0.5 + ux * 2 * s, p.y + hy * ll * 0.35)} ${P(p.x + hx * ll, p.y + hy * ll)}`;
+      // shorter upper leaflet, flaring away from the spine
+      const nx = uy > 0 ? uy : -uy, ny = uy > 0 ? -ux : ux;
+      let fx = ux * 0.8, fy = uy * 0.8 - 0.5; hl = Math.hypot(fx, fy); fx /= hl; fy /= hl;
+      d += `M${P(p.x, p.y)}L${P(p.x + fx * ll * 0.8, p.y + fy * ll * 0.8)}`;
+    }
+    out += `<path d="${d}" stroke="${color}" stroke-width="${(1.5 * s).toFixed(2)}" fill="none" stroke-linecap="round"/>`;
+  }
+  out += `<circle cx="${tx.toFixed(1)}" cy="${(ty + 4 * s).toFixed(1)}" r="${(6 * s).toFixed(1)}" fill="${color}"/>`;
+  out += `<circle cx="${(tx - 5 * s).toFixed(1)}" cy="${(ty + 8 * s).toFixed(1)}" r="${(4 * s).toFixed(1)}" fill="${color}"/><circle cx="${(tx + 5 * s).toFixed(1)}" cy="${(ty + 8 * s).toFixed(1)}" r="${(4 * s).toFixed(1)}" fill="${color}"/>`;
+  return out;
+}
+
+// The painted scene, w x h, sun at (sx, horizon), palms given as [x, height, lean, scale].
+function scene(w, h, o) {
+  seed = o.seed || 7;
+  const c = PALETTES[o.t || 'dusk'];
+  const hz = o.horizon;
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+  <defs>
+    <radialGradient id="glow${o.id}" cx="${o.sx}" cy="${hz - o.sr * .2}" r="${o.sr * 3.2}" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="${c.glow}"/><stop offset="1" stop-color="${c.glow.replace(/[\d.]+\)$/, '0)')}"/>
+    </radialGradient>
+    <filter id="grain${o.id}" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="3" result="n"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 .95  0 0 0 0 .9  0 0 0 .07 0"/>
+      <feComposite in2="SourceGraphic" operator="in"/>
+    </filter>
+    <clipPath id="clip${o.id}"><rect width="${w}" height="${h}" rx="${o.rx || 0}"/></clipPath>
+  </defs><g clip-path="url(#clip${o.id})">`;
+  // sky: stepped bands, each a painted stripe with a soft wavy lower edge
+  const bands = c.sky.length;
+  s += `<rect width="${w}" height="${h}" fill="${c.sky[0]}"/>`;
+  for (let i = 1; i < bands; i++) {
+    const y = lerp(o.skyTop ?? -10, hz, Math.pow(i / bands, 0.8));
+    s += `<path d="${wave(y, w, 3 + i * .6, 2.2 + i * .3, i * 1.7)}L${w},${hz + 5}L0,${hz + 5}Z" fill="${c.sky[i]}"/>`;
+  }
+  s += `<rect width="${w}" height="${hz + 5}" fill="url(#glow${o.id})"/>`;
+  // sun: a pale painted disc sitting on the horizon
+  s += `<circle cx="${o.sx}" cy="${hz - o.sr * 0.35}" r="${o.sr}" fill="${c.sun}"/>`;
+  // far hills / headland
+  s += `<path d="M0,${hz}${o.hills.map(([x, y]) => 'L' + P(x, hz - y)).join('')}L${w},${hz}Z" fill="${c.far}"/>`;
+  if (o.near) s += `<path d="M0,${hz}${o.near.map(([x, y]) => 'L' + P(x, hz - y)).join('')}L${w},${hz}Z" fill="${c.mid}"/>`;
+  // sea in three painted bands
+  const seaH = h - hz;
+  c.sea.forEach((col, i) => { s += `<path d="${wave(hz + seaH * i / 3, w, i ? 2 : 0, 3, i)}L${w},${h}L0,${h}Z" fill="${col}"/>`; });
+  // sun glints: short dabs under the sun, narrowing with distance
+  for (let i = 0; i < 16; i++) {
+    const y = hz + 6 + i * (seaH * 0.62 / 16) + rnd() * 3;
+    const ww = (o.sr * 1.25) * (1 - i / 22) * (0.4 + rnd() * 0.7);
+    const x = o.sx - ww / 2 + (rnd() - .5) * o.sr * .5;
+    s += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${ww.toFixed(1)}" height="${(2 + rnd() * 1.6).toFixed(1)}" rx="1.5" fill="${c.glint}" opacity="${(0.85 - i * 0.04).toFixed(2)}"/>`;
+  }
+  // foreground land under the palms
+  if (o.land) s += `<path d="${o.land}" fill="${c.land}"/>`;
+  for (const [x, ph, lean, sc] of o.palms) s += palm(x, o.palmBase ?? h + 4, ph, lean, sc, c.palm);
+  // birds
+  for (const [x, y, k] of (o.birds || [])) s += `<path d="M${x - 7 * k},${y - 3 * k}Q${x - 3 * k},${y - 4 * k} ${x},${y}Q${x + 3 * k},${y - 4 * k} ${x + 7 * k},${y - 3 * k}" stroke="${c.birds}" stroke-width="${1.6 * k}" fill="none" stroke-linecap="round"/>`;
+  s += `<rect width="${w}" height="${h}" filter="url(#grain${o.id})"/>`;
+  s += `</g></svg>`;
+  return s;
+}
+
+// ---------- icons ----------
+const I = {
+  bt: '<svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg>',
+  wifi: '<svg class="i" viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.8 16a4.8 4.8 0 0 1 6.4 0"/><circle cx="12" cy="19.2" r="1" fill="currentColor"/></svg>',
+  radio: '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M7 8l9-5"/><circle cx="15.5" cy="14" r="2.5"/><path d="M6.5 12.5h4M6.5 15.5h4"/></svg>',
+  apps: '<svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.6"/><rect x="14" y="4" width="6" height="6" rx="1.6"/><rect x="4" y="14" width="6" height="6" rx="1.6"/><rect x="14" y="14" width="6" height="6" rx="1.6"/></svg>',
+  set: '<svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>',
+  prev: '<svg class="i" viewBox="0 0 24 24"><path d="M6 5v14M19 6l-9 6 9 6z" fill="currentColor"/></svg>',
+  next: '<svg class="i" viewBox="0 0 24 24"><path d="M18 5v14M5 6l9 6-9 6z" fill="currentColor"/></svg>',
+  play: '<svg class="i" viewBox="0 0 24 24" style="width:22px;height:22px"><path d="M8 5.5l11 6.5-11 6.5z" fill="currentColor" stroke="none"/></svg>',
+  pause: '<svg class="i" viewBox="0 0 24 24" style="width:22px;height:22px"><path d="M8 5v14M16 5v14" stroke-width="3.4"/></svg>',
+  car: '<svg class="i" viewBox="0 0 24 24" style="width:26px;height:26px"><rect x="3" y="3" width="18" height="18" rx="5.5"/><path d="M10 8.5l6 3.5-6 3.5z" fill="currentColor"/></svg>',
+};
+const art = (size, r) => `<div style="width:${size}px;height:${size}px;border-radius:${r}px;overflow:hidden;flex:none">${scene(size, size, { id: 'art' + size, t: 'dusk', horizon: size * .62, sx: size * .5, sr: size * .2, hills: [[0, size * .05], [size, size * .03]], palms: [[size * .8, size * .55, .1, size / 230]], seed: 3 })}</div>`;
+
+// ---------- which phone is in the car: one smart button follows it ----------
+// p = iphone | android | both | none | connecting
+const PHONE = new URLSearchParams(location.search).get('p') || 'iphone';
+I.aa = '<svg class="i" viewBox="0 0 24 24" style="width:26px;height:26px"><rect x="3" y="3" width="18" height="18" rx="5.5"/><path d="M12 7l4.5 10-4.5-2.6L7.5 17z" fill="currentColor" stroke-width="1.2"/></svg>';
+I.phone = '<svg class="i" viewBox="0 0 24 24" style="width:24px;height:24px"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>';
+I.spin = '<svg class="i" viewBox="0 0 24 24" style="width:24px;height:24px"><path d="M12 3a9 9 0 1 0 9 9" /></svg>';
+const PROJ = {
+  iphone:     { icon: 'car',   name: 'CarPlay',      verb: 'CarPlay',      status: "vp's iPhone · ready",            dot: '#9be3a8' },
+  android:    { icon: 'aa',    name: 'Android Auto', verb: 'Android Auto', status: 'Pixel 8 · ready',                dot: '#9be3a8' },
+  both:       { icon: 'car',   name: 'CarPlay',      verb: 'CarPlay',      status: "vp's iPhone · ready",            dot: '#9be3a8', alt: { icon: 'aa', name: 'Android Auto', status: 'Pixel 8' } },
+  none:       { icon: 'phone', name: 'No phone',     verb: 'Connect phone', status: 'Plug in or turn on Bluetooth', dot: '#8a7f8c', muted: true },
+  connecting: { icon: 'spin',  name: 'CarPlay',      verb: 'Connecting…',  status: "vp's iPhone · joining Wi-Fi",   dot: '#f2c879' },
+}[PHONE];
+const NP = PHONE === 'none' ? { title: '97.2 FM', artist: 'Radio · the car\'s tuner' } : { title: 'Aaya Sher', artist: 'Anirudh Ravichander' };
+const dotStyle = `background:${PROJ.dot};box-shadow:${PROJ.muted ? 'none' : '0 0 8px ' + PROJ.dot}`;
+const t = new URLSearchParams(location.search).get('t') || 'dusk';
+const v = new URLSearchParams(location.search).get('v') || 'A';
+const root = document.getElementById('root');
+const fg = t === 'day' ? '#2b1a26' : '#fff7ee';
+document.body.style.color = fg;
+if (t === 'day') document.head.insertAdjacentHTML('beforeend', '<style>.play{background:#2b1a26;color:#fff3e6}</style>');
+const glass = t === 'day' ? 'background:rgba(255,248,240,.42);border:1px solid rgba(80,40,50,.10)' : '';
+
+// ---------- A: Horizon — the painting is the screen ----------
+if (v === 'A') {
+  root.innerHTML = `
+  <div class="scene">${scene(1280, 480, { id: 'a', t, horizon: 352, sx: 905, sr: 74,
+    hills: [[0, 6], [140, 16], [260, 9], [420, 4], [560, 2], [980, 2], [1060, 10], [1160, 24], [1280, 30]],
+    near: [[0, 0], [1120, 0], [1180, 8], [1280, 14]],
+    land: 'M1010,480 Q1090,455 1170,452 T1290,446 L1290,480Z',
+    palms: [[1150, 300, .12, 1.12], [1238, 220, -.10, .9]], palmBase: 474,
+    birds: [[700, 128, 1], [728, 116, .8], [746, 134, .7]] })}</div>
+  <div class="abs" style="left:44px;top:34px">
+    <div class="clock" style="font-size:104px">8:25<small>PM</small></div>
+    <div class="date">Wednesday, 2 December</div>
+  </div>
+  <div class="abs" style="right:40px;top:36px;display:flex;gap:16px;opacity:.75">${I.bt}${I.wifi}</div>
+  <div class="abs" style="left:44px;bottom:36px;display:flex;gap:14px;align-items:center">
+    <div class="btn" style="height:64px;padding:0 30px 0 22px;gap:14px;${PROJ.muted ? 'background:rgba(20,12,30,.45);color:inherit;border:1px solid rgba(255,236,220,.25)' : 'background:#fff3e6;color:#2a1830;box-shadow:0 10px 30px rgba(20,8,24,.35)'};font-weight:600;font-size:20px">${I[PROJ.icon]}${PROJ.verb}</div>
+    ${PROJ.alt ? `<div class="btn glass" style="${glass};height:64px;width:64px;border-radius:22px" title="${PROJ.alt.name}">${I[PROJ.alt.icon]}</div>` : ''}
+  </div>
+  <div class="abs" style="left:50px;bottom:114px;font-size:15px;opacity:.88;display:flex;gap:22px">
+    <div><span class="dot" style="${dotStyle}"></span>${PROJ.status}</div>${PROJ.alt ? `<div style="opacity:.75">${PROJ.alt.status} · Android Auto</div>` : ''}
+  </div>
+  <div class="abs glass" style="left:44px;bottom:118px;display:none"></div>
+  <div class="abs" style="right:40px;bottom:36px;display:flex;gap:12px">
+    ${['radio', 'apps', 'set'].map((k) => `<div class="iconbtn glass" style="${glass}">${I[k]}</div>`).join('')}
+  </div>
+  <div class="abs glass" style="${glass};left:380px;bottom:36px;width:420px;height:64px;background:${t === 'day' ? 'rgba(255,248,240,.66)' : 'rgba(22,13,32,.62)'};padding:8px 10px 8px 8px;display:flex;align-items:center;gap:14px">
+    ${art(48, 12)}
+    <div style="flex:1;min-width:0"><div class="np-title" style="font-size:16px">${NP.title}</div><div class="np-artist" style="font-size:13px">${NP.artist}</div></div>
+    <div class="ctl" style="gap:10px">${I.prev}<div class="play" style="width:44px;height:44px">${I.pause}</div>${I.next}</div>
+  </div>`;
+}
+
+// ---------- B: Postcard — the painting lives in the CarPlay tile ----------
+if (v === 'B') {
+  document.body.style.background = t === 'day' ? '#f4e6da' : '#120d1a';
+  const card = t === 'day' ? 'background:#fff8f1;border:1px solid rgba(80,40,50,.08)' : 'background:#1c1526;border:1px solid rgba(255,236,220,.06)';
+  root.innerHTML = `
+  <div class="abs" style="left:16px;top:16px;width:788px;height:448px;border-radius:30px;overflow:hidden">
+    ${scene(788, 448, { id: 'b', t, rx: 30, horizon: 318, sx: 470, sr: 66,
+      hills: [[0, 4], [110, 14], [230, 6], [380, 2], [640, 2], [720, 12], [788, 18]],
+      land: 'M560,448 Q640,424 720,420 T800,414 L800,448Z',
+      palms: [[640, 270, .15, 1.0], [735, 205, -.1, .84], [600, 150, .25, .64]], palmBase: 444,
+      birds: [[300, 110, .9], [324, 100, .7]] })}
+    <div class="abs" style="left:36px;top:34px;color:${t === 'day' ? '#2b1a26' : '#fff7ee'}">
+      <div style="font-size:15px;opacity:.85"><span class="dot" style="${dotStyle}"></span>${PROJ.status}</div>
+      <div style="font-size:46px;font-weight:600;letter-spacing:-1px;margin-top:10px;${PROJ.muted ? 'opacity:.8' : ''}">${PROJ.name}</div>
+    </div>
+    <div class="abs btn" style="left:36px;bottom:34px;height:60px;padding:0 30px 0 22px;gap:12px;background:#fff3e6;color:#2a1830;font-weight:600;font-size:19px;box-shadow:0 10px 30px rgba(20,8,24,.35)">${I[PROJ.icon]}${PHONE === 'none' ? 'How to connect' : PHONE === 'connecting' ? 'Connecting…' : 'Open'}</div>
+    ${PROJ.alt ? `<div class="abs btn" style="left:220px;bottom:34px;height:60px;padding:0 22px 0 16px;gap:10px;background:rgba(20,12,30,.45);border:1px solid rgba(255,236,220,.25);color:#fff7ee;font-weight:500;font-size:16px">${I.aa}Android Auto</div>` : ''}
+  </div>
+  <div class="abs" style="left:832px;top:30px;right:30px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start">
+      <div><div class="clock" style="font-size:84px">8:25<small>PM</small></div><div class="date" style="font-size:16px">Wed, 2 December</div></div>
+      <div style="display:flex;gap:14px;opacity:.6;margin-top:8px">${I.bt}${I.wifi}</div>
+    </div>
+  </div>
+  <div class="abs" style="${card};left:820px;top:182px;width:444px;height:186px;border-radius:26px;padding:20px">
+    <div style="display:flex;gap:16px;align-items:center">
+      ${art(76, 16)}
+      <div style="min-width:0;flex:1"><div class="label" style="font-size:11px">Now playing</div><div class="np-title" style="margin-top:6px">${NP.title}</div><div class="np-artist">${NP.artist}</div></div>
+    </div>
+    <div class="ctl" style="justify-content:center;margin-top:18px;gap:42px">${I.prev}<div class="play">${I.pause}</div>${I.next}</div>
+  </div>
+  <div class="abs" style="left:820px;top:384px;width:444px;display:flex;gap:12px">
+    ${[['radio', '97.2 FM'], ['apps', 'Apps'], ['set', 'Settings']].map(([k, n]) => `<div style="${card};flex:1;height:80px;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px">${I[k]}<div style="font-size:13px;opacity:.7">${n}</div></div>`).join('')}
+  </div>`;
+}
+
+// ---------- C: Horizon band — quiet night above, the painting as a strip below ----------
+if (v === 'C') {
+  const top = t === 'day' ? 'linear-gradient(#f7ece2,#f6dcc6)' : 'linear-gradient(#120d1f,#1d1530 50%,#1d1530)';
+  document.body.style.background = top;
+  let stars = '';
+  if (t !== 'day') for (let i = 0; i < 40; i++) { const x = rnd() * 1280, y = rnd() * 200, r = rnd() * 1.1 + .3; stars += `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${r.toFixed(1)}" fill="#fff4e6" opacity="${(.25 + rnd() * .5).toFixed(2)}"/>`; }
+  root.innerHTML = `
+  <svg class="abs" width="1280" height="300" style="left:0;top:0">${stars}</svg>
+  <div class="abs" style="left:0;bottom:0;width:1280px;height:250px">${scene(1280, 250, { id: 'c', t, skyTop: -10, horizon: 178, sx: 930, sr: 54,
+    hills: [[0, 4], [160, 12], [300, 5], [500, 2], [1080, 2], [1180, 9], [1280, 14]],
+    palms: [[110, 200, .12, .8], [200, 140, -.12, .62], [1170, 196, -.12, .78]], palmBase: 254,
+    land: 'M0,250 L0,234 Q130,222 320,250Z M1060,250 Q1150,230 1290,228 L1290,250Z' })}</div>
+  <div class="abs" style="left:0;bottom:200px;width:1280px;height:50px;background:${t === 'day' ? 'linear-gradient(#f6dcc6,rgba(246,220,198,0))' : 'linear-gradient(#1d1530,rgba(29,21,48,0))'}"></div>
+  <div class="abs" style="left:48px;top:40px">
+    <div class="clock" style="font-size:96px">8:25<small>PM</small></div>
+    <div class="date" style="font-size:16px">Wednesday, 2 December</div>
+  </div>
+  <div class="abs" style="left:470px;top:50px;width:340px">
+    <div style="font-size:15px;opacity:.8;white-space:nowrap"><span class="dot" style="${dotStyle}"></span>${PROJ.status}${PROJ.alt ? `<span style="opacity:.7;margin-left:18px">${PROJ.alt.status} · Android Auto</span>` : ''}</div>
+    <div style="display:flex;align-items:center;gap:12px;margin-top:14px">
+      <div class="btn" style="height:64px;padding:0 30px 0 22px;gap:14px;${PROJ.muted ? `border:1px solid ${t === 'day' ? 'rgba(43,26,38,.3)' : 'rgba(255,236,220,.3)'};color:inherit` : `background:${t === 'day' ? '#2b1a26' : '#fff3e6'};color:${t === 'day' ? '#fff3e6' : '#2a1830'}`};font-weight:600;font-size:20px;white-space:nowrap">${I[PROJ.icon]}${PROJ.verb}</div>
+      ${PROJ.alt ? `<div class="btn" style="height:64px;width:64px;border-radius:22px;border:1px solid ${t === 'day' ? 'rgba(43,26,38,.25)' : 'rgba(255,236,220,.25)'}">${I[PROJ.alt.icon]}</div>` : ''}
+    </div>
+  </div>
+  <div class="abs" style="right:48px;top:46px;width:330px">
+    <div style="display:flex;gap:14px;align-items:center">${art(60, 14)}
+      <div style="min-width:0;flex:1"><div class="np-title" style="font-size:17px">${NP.title}</div><div class="np-artist" style="font-size:14px">${NP.artist}</div></div></div>
+    <div class="ctl" style="margin-top:16px;gap:34px;padding-left:4px">${I.prev}<div class="play" style="width:44px;height:44px">${I.pause}</div>${I.next}
+      <div style="flex:1"></div><div style="display:flex;gap:16px;opacity:.6">${I.radio}${I.apps}${I.set}</div></div>
+  </div>`;
+}
+</script>
+</body>
+</html>

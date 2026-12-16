@@ -1,0 +1,96 @@
+#!/bin/zsh
+# hu: talk to Open Headunit's laptop console (2.4.0+) over Wi-Fi, in place of ADB.
+# On the head unit: CarPlay settings > Troubleshooting > Laptop console. It shows the address and code.
+#
+#   hu connect <ip:port> <code>     remember the head unit (and test it)
+#   hu ping                         version, commit, app user id
+#   hu sh '<command>' [secs]        run a shell command as the app (default 30 s, max 600)
+#   hu su '<command>' [secs]        the same through su (only if the unit is rooted)
+#   hu listen [path] [secs]         read a device line live, read only (default /dev/zj_bt_serial, 45 s)
+#   hu pull <unit path> [local]     copy a file off the unit
+#   hu push <local file> [name]     copy a file to the app's console folder
+#   hu install <file.apk>           push a build and open the installer (tap Install on the unit)
+#   hu survey                       the read-only survey, saved under results/
+#   hu watch [secs] [paths]         print driver files and Android settings that change (2.5.4+)
+#   hu tw [ids] [secs] [ctor]       print TopWay MCU messages live (2.5.4+; default ids 0x100-0x1ff)
+#   hu headlight [src [mask] [on]]  show, set or clear ('') where the app reads the headlights (2.5.4+)
+#   hu prefs                        copy all of the app's saved settings to results/prefs-<time>/
+#   hu lastlogs [n]                 copy the last n app starts' drive logs (default 3) to results/
+#   hu twapks                       copy TopWay's system apps and framework to results/tw-apks/
+#   hu stop                         switch the console off
+set -u
+CONF="$HOME/.config/openheadunit-console"
+SELF="${0:A}"; HERE="${SELF:h}"
+[ -f "$CONF" ] && source "$CONF"
+ADDR="${HU_ADDR:-}"; CODE="${HU_CODE:-}"
+
+need() { [ -n "$ADDR" ] && [ -n "$CODE" ] || { echo "First: hu connect <ip:port> <code> (shown on the head unit)"; exit 1; }; }
+url() { echo "http://$ADDR$1"; }
+enc() { python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=""))' "$1"; }
+req() { curl -sS -N --connect-timeout 5 -H "X-Code: $CODE" "$@"; }
+
+cmd="${1:-help}"; shift 2>/dev/null
+case "$cmd" in
+  connect)
+    [ $# -ge 2 ] || { echo "usage: hu connect <ip:port> <code>"; exit 1; }
+    ADDR="$1"; [[ "$ADDR" == *:* ]] || ADDR="$ADDR:47100"; CODE="$2"
+    mkdir -p "${CONF:h}"; printf 'HU_ADDR=%q\nHU_CODE=%q\n' "$ADDR" "$CODE" > "$CONF"; chmod 600 "$CONF"
+    req "$(url /ping)" ;;
+  ping)    need; req "$(url /ping)" ;;
+  sh|su)   need; [ $# -ge 1 ] || { echo "usage: hu $cmd '<command>' [secs]"; exit 1; }
+           req --data-binary "$1" "$(url /$cmd)?t=${2:-30}" ;;
+  listen)  need; req "$(url /listen)?path=$(enc "${1:-/dev/zj_bt_serial}")&t=${2:-45}" ;;
+  pull)    need; [ $# -ge 1 ] || { echo "usage: hu pull <unit path> [local]"; exit 1; }
+           out="${2:-${1:t}}"; req -f -o "$out" "$(url /pull)?path=$(enc "$1")" && echo "saved $out ($(wc -c < "$out" | tr -d ' ') bytes)" ;;
+  push)    need; [ $# -ge 1 ] || { echo "usage: hu push <local file> [name]"; exit 1; }
+           name="${2:-${1:t}}"; req --data-binary "@$1" -H "Content-Type: application/octet-stream" "$(url /push)?name=$(enc "$name")"
+           echo "local sha256 $(shasum -a 256 "$1" | cut -d' ' -f1)" ;;
+  install) need; [ $# -ge 1 ] || { echo "usage: hu install <file.apk>"; exit 1; }
+           name="${1:t}"; name="${name// /_}"
+           "$SELF" push "$1" "$name" && req -X POST "$(url /install)?name=$(enc "$name")" ;;
+  survey)  need; OUT="$HERE/results/survey-console-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$OUT"
+           run() { echo "== $1"; "$SELF" sh "$2" "${3:-60}" > "$OUT/$1.txt" 2>&1; head -12 "$OUT/$1.txt"; }
+           run ping-id   'id; getprop ro.build.version.release; getprop ro.product.model; getprop ro.build.type; uname -a; which su; su -c id 2>&1'
+           run nodes     'ls -lZ /dev/zj_bt_serial /dev/ttyS* 2>&1'
+           run processes 'ps -A -o USER,PID,NAME 2>&1 || ps -A'
+           run services  'service list 2>&1'
+           run packages  'pm list packages -f 2>&1'
+           run initrc    'grep -rIl -iE "zj_bt|gocsdk|3152|carplay|iap" /system/etc/init /vendor/etc/init /odm/etc/init /*.rc 2>/dev/null'
+           run getprop   'getprop'
+           run bins      'ls -l /system/bin /system/xbin /vendor/bin 2>/dev/null | grep -iE "goc|zj|bt|blue|carplay|iap|tw"'
+           run netstat   'cat /proc/net/tcp /proc/net/tcp6 2>&1; echo; cat /proc/net/unix 2>&1 | head -200'
+           run logcat    'logcat -d -v threadtime 2>&1 | tail -3000' 90
+           echo "Saved to $OUT" ;;
+  bc)      need; [ $# -ge 1 ] || { echo "usage: hu bc <action> [pkg] [ei=k:v,k:v] [es=k:v]"; exit 1; }
+           a=$1; shift; p=${1:-}; [ $# -ge 1 ] && shift
+           args=(--data-urlencode "action=$a" --data-urlencode "pkg=$p"); for x in "$@"; do args+=(--data-urlencode "$x"); done
+           req -G "${args[@]}" "$(url /bc)" ;;
+  settings) need; req -G --data-urlencode "q=${1:-}" "$(url /settings)" ;;
+  logs)    need; req --data-binary "ls -lR /sdcard/Android/data/com.andrerinas.headunitrevived/files/drive-logs" "$(url /sh)?t=30" ;;
+  watch)   need; t=${1:-60}; a=(--data-urlencode "t=$t"); [ -n "${2:-}" ] && a+=(--data-urlencode "paths=$2")
+           req -G --max-time $((t + 30)) "${a[@]}" "$(url /watch)" ;;
+  tw)      need; t=${2:-60}; a=(--data-urlencode "ids=${1:-0x100-0x1ff}" --data-urlencode "t=$t")
+           [ -n "${3:-}" ] && a+=(--data-urlencode "ctor=$3")
+           req -G --max-time $((t + 30)) "${a[@]}" "$(url /tw)" ;;
+  twapks)  need; OUT="$HERE/results/tw-apks"; mkdir -p "$OUT"
+           "$SELF" sh 'pm list packages -f 2>/dev/null | grep -iE "com\.tw\.|topway|android\.tw|com\.android\.settings|systemui"' > "$OUT/packages.txt"
+           sed -n 's/^package:\(.*\.apk\)=\(.*\)$/\1 \2/p' "$OUT/packages.txt" | while read -r apk pkg; do
+             "$SELF" pull "$apk" "$OUT/$pkg.apk"; done
+           "$SELF" sh 'ls /system/framework/*.jar /system/framework/*.apk 2>/dev/null | grep -iE "tw|framework\.jar|services\.jar"' |
+             grep '^/' | while read -r jar; do "$SELF" pull "$jar" "$OUT/framework-${jar:t}"; done
+           ls -la "$OUT" ;;
+  headlight) need; if [ $# -eq 0 ]; then req "$(url /headlight)"; else
+           a=(--data-urlencode "src=$1"); [ -n "${2:-}" ] && a+=(--data-urlencode "mask=$2"); [ -n "${3:-}" ] && a+=(--data-urlencode "on=$3")
+           req -G "${a[@]}" "$(url /headlight)"; fi ;;
+  prefs)   need; OUT="$HERE/results/prefs-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$OUT"
+           "$SELF" sh 'ls /data/data/com.andrerinas.headunitrevived/shared_prefs/' | grep '\.xml$' | while read -r f; do
+             "$SELF" pull "/data/data/com.andrerinas.headunitrevived/shared_prefs/$f" "$OUT/$f" >/dev/null; done
+           ls "$OUT" | wc -l | xargs echo "files saved to $OUT:" ;;
+  lastlogs) need; LOGS=/sdcard/Android/data/com.andrerinas.headunitrevived/files/drive-logs
+           "$SELF" sh "ls -t $LOGS | head -${1:-3}" | grep -v '^$' | grep -v 'exit' | while read -r start; do
+             OUT="$HERE/results/drive-$start"; mkdir -p "$OUT"
+             "$SELF" sh "ls $LOGS/$start" | grep '^app' | while read -r f; do "$SELF" pull "$LOGS/$start/$f" "$OUT/$f" >/dev/null; done
+             echo "$OUT: $(ls "$OUT" | wc -l | tr -d ' ') files"; done ;;
+  stop)    need; req -X POST "$(url /stop)" ;;
+  *)       sed -n '2,20p' "$SELF" | sed 's/^# \{0,1\}//' ;;
+esac

@@ -9,13 +9,13 @@ class ZjSocketRouteTest {
 
     @Test
     fun addressFromTheBootBacklog() {
-        val backlog = "\n\nDB005876CF7C61\n\n\nNAMahindra\n\nDT\n\nIS10005876CF7C61IE\n"
-        assertEquals("00:58:76:CF:7C:61", ZjSocketRoute.parseAddress(backlog))
+        val backlog = "\n\nDB001122AABBCC\n\n\nNAMahindra\n\nDT\n\nIS10001122AABBCCIE\n"
+        assertEquals("00:11:22:AA:BB:CC", ZjSocketRoute.parseAddress(backlog))
     }
 
     @Test
     fun addressFromTheCarPlayChannelLineAlone() {
-        assertEquals("00:58:76:CF:7C:61", ZjSocketRoute.parseAddress("\r\nIS10005876CF7C61IE\r\n"))
+        assertEquals("00:11:22:AA:BB:CC", ZjSocketRoute.parseAddress("\r\nIS10001122AABBCCIE\r\n"))
     }
 
     @Test

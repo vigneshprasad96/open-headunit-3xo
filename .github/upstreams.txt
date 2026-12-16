@@ -1,0 +1,6 @@
+# The projects this app is built on, and the last commit of each that is merged here.
+# Upstream watch (.github/workflows/upstream-watch.yml) opens an issue when one moves on.
+# After merging an upstream, put its new commit here.
+# name           url                                           branch  last-synced-commit
+open-headunit    https://github.com/andreknieriem/open-headunit main    f9a72d480d51105870f62df6f0a40a1276e98a34
+DiPlay           https://github.com/shihabal3amri/DiPlay        main    bf1238ee49dde1f23dd0b8ced1f46893107095f8

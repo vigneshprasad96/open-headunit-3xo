@@ -1,0 +1,37 @@
+# Open Headunit 3XO: once a week, check whether Open Headunit or DiPlay has moved on since the
+# commits recorded in .github/upstreams.txt, and open one issue with the links to compare.
+name: Upstream watch
+
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare upstreams with the last sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          body=""
+          while read -r name url branch synced; do
+            case "$name" in ""|\#*) continue ;; esac
+            head=$(git ls-remote "$url" "refs/heads/$branch" | cut -f1)
+            if [ -n "$head" ] && [ "$head" != "$synced" ]; then
+              body="${body}- **${name}**: ${url}/compare/${synced}...${head}\n"
+            fi
+          done < .github/upstreams.txt
+          [ -z "$body" ] && { echo "Every upstream is merged."; exit 0; }
+          if gh issue list --state open --search "Upstream changes in:title" --json number -q '.[].number' | grep -q .; then
+            echo "An upstream issue is already open."; exit 0
+          fi
+          printf "%b\nAfter merging, update the commit in .github/upstreams.txt.\n" "$body" |
+            gh issue create --title "Upstream changes to review ($(date -u +%Y-%m-%d))" --body-file -

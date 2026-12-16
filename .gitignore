@@ -91,3 +91,6 @@ key.properties
 **/offline-mfi/
 *.pk8
 *.p7b
+
+# 3XO laptop console output (logs hold the hotspot password and phone addresses)
+tools/3xo/results/

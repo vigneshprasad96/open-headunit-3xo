@@ -94,3 +94,25 @@ internal class MicChannelPicker(private val mode: Mode) {
         }
     }
 }
+
+/** A stereo [MicrophoneRecorder] read as mono through [picker]: the rest of capture never sees stereo. */
+internal class StereoPickingRecorder(
+    private val inner: MicrophoneRecorder,
+    private val picker: MicChannelPicker,
+) : MicrophoneRecorder by inner {
+    private var stereo = ByteArray(0)
+    private var mono = ByteArray(0)
+
+    override fun read(buffer: ByteArray, offset: Int, size: Int): Int {
+        // [size] mono bytes are size / 2 frames, which are size * 2 bytes in stereo.
+        val wanted = size / 2 * 4
+        if (wanted <= 0) return 0
+        if (stereo.size < wanted) stereo = ByteArray(wanted)
+        if (mono.size < wanted / 2) mono = ByteArray(wanted / 2)
+        val count = inner.read(stereo, 0, wanted)
+        if (count <= 0) return count
+        val written = picker.toMono(stereo, count, mono)
+        mono.copyInto(buffer, offset, 0, written)
+        return written
+    }
+}

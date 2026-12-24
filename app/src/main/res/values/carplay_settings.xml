@@ -57,6 +57,8 @@
     <string name="cp_mic_channel_right">Right</string>
     <string name="cp_mic_channel_mix">Both mixed</string>
     <string name="cp_mic_channel_mono">Mono (as before 2.6.0)</string>
+    <string name="cp_decoder_guard">Decoder guard (experimental)</string>
+    <string name="cp_decoder_guard_desc">Sets up one video decoder at a time and retries a refused start a second later. Try it if CarPlay crashes or the picture freezes.</string>
     <string name="cp_wheel_tracks">Steering-wheel next and previous</string>
     <string name="cp_wheel_tracks_auto">Automatic (as before 2.6.0)</string>
     <string name="cp_wheel_tracks_carplay">Always send to CarPlay</string>

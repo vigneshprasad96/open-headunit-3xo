@@ -1,5 +1,5 @@
 // CarPlay engine: DiPlay's ":shared" module (iAP2, USB/NCM, AirPlay, media), GPL-3.0.
-// Vendored from github.com/shihabal3amri/DiPlay 0.2.22 (615b32ce), updated 2026-12-16 to DiPlay main bf1238ee (2026-11-30). Ported from AGP 9 to this
+// Vendored from github.com/shihabal3amri/DiPlay 0.2.22 (615b32ce), updated 2026-12-24 to DiPlay 0.2.23 (main 1586afea, 2026-12-22). Ported from AGP 9 to this
 // project's AGP 8.13 / compileSdk 36; source is otherwise kept as upstream for easy merges.
 plugins {
     id 'com.android.library'

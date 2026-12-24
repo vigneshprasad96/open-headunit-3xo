@@ -9,7 +9,7 @@ follows Open Headunit's `main` (GitHub's "Sync fork" button), so the two can be 
 | Project | What it gives this app | How it is included | Last merged |
 |---|---|---|---|
 | [Open Headunit](https://github.com/andreknieriem/open-headunit) (GPL-3.0) | Android Auto, the app itself | Git history (`upstream` remote) | `f9a72d48` (2026-10-24) |
-| [DiPlay](https://github.com/shihabal3amri/DiPlay) (GPL-3.0) | The CarPlay engine (`carplay/engine` = DiPlay `shared/`, `carplay/ui` = DiPlay `common/`) | Copied in, with Open Headunit 3XO changes | `bf1238ee` (2026-11-30) |
+| [DiPlay](https://github.com/shihabal3amri/DiPlay) (GPL-3.0) | The CarPlay engine (`carplay/engine` = DiPlay `shared/`, `carplay/ui` = DiPlay `common/`) | Copied in, with Open Headunit 3XO changes | `1586afea` (0.2.23, 2026-12-22) |
 
 `.github/workflows/upstream-watch.yml` checks both every Monday and opens an issue when either has moved on.
 

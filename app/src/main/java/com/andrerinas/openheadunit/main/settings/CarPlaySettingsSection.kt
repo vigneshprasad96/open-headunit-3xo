@@ -106,6 +106,12 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
             com.andrerinas.openheadunit.carplay.CarPlaySession.frameEndMarker(c)) {
             com.andrerinas.openheadunit.carplay.CarPlaySession.setFrameEndMarker(c, it)
         })
+        // DiPlay 0.2.23's video decoder guard (off by default there too): one decoder set up at a time, a refused
+        // start retried a second later. A candidate for the crashes; its report line says lifecycleGuard=true.
+        items.add(toggle("cpDecoderGuard", R.string.cp_decoder_guard, R.string.cp_decoder_guard_desc,
+            com.shilapi.xcertplay.AirPlayPersistence.loadVideoLifecycleGuard(c)) {
+            com.shilapi.xcertplay.AirPlayPersistence.saveVideoLifecycleGuard(c, it)
+        })
 
         // --- Sound and calls ----------------------------------------------------------------
         items.add(SettingItem.CategoryHeader("cpSound", R.string.cp_category_sound))

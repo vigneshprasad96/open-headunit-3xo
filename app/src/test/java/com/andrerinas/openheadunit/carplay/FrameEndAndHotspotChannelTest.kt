@@ -70,9 +70,11 @@ class WifiConfigurationChannelTest {
     private fun frame(channel: Int) = com.shilapi.xcertplay.iap2.message.Iap2WirelessMessages
         .accessoryWiFiConfiguration("m3xo", "password1", channel, 2)
 
-    @Test fun unknownChannelIsLeftOut() {
-        // Parameter 4 (channel) is 5 bytes on the wire: 2 length, 2 id, 1 value.
-        assertEquals(frame(6).payload.size - 5, frame(0).payload.size)
+    @Test fun channelIsAlwaysSentEvenWhenUnknown() {
+        // 2.6.0 left an unknown channel out and the iPhone stopped joining the hotspot; parameter 4 stays,
+        // as 0 when unknown. It is 5 bytes on the wire: 2 length, 2 id, 1 value.
+        assertEquals(frame(6).payload.size, frame(0).payload.size)
         assertEquals(6, frame(6).payload.last().toInt())
+        assertEquals(0, frame(0).payload.last().toInt())
     }
 }

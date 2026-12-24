@@ -163,9 +163,10 @@ object Iap2WirelessMessages {
         string(1, ssid)
         string(2, passphrase)
         u8(3, securityType)
-        // Open Headunit (2.6.0): an unknown channel is left out instead of sent as 0, as upstream Open
-        // Headunit does; the 3XO's XRadio driver reports no AP channel (EINVAL, iw shows none).
-        if (channel in 1..0xff) u8(4, channel)
+        // Open Headunit (2.6.1): always sent, 0 when the channel is unknown (the 3XO's XRadio driver reports
+        // none). 2.6.0 left it out and the iPhone then never joined the car hotspot on its own: every start
+        // from 2026-12-21 to 12-24 stopped at "waitingFor=WiFi_discovery" until the password was typed in.
+        u8(4, channel)
     }
 
     fun wifiInformation(frame: Iap2Frame): Iap2WifiInformation {

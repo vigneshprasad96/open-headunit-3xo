@@ -101,10 +101,22 @@ object CarPlayTopwayKeys {
             KEY_VOICE -> AppLog.i("CarPlay keys: voice, Siri (sent=${OpenHeadunitBridge.requestSiri()})")
             KEY_NEXT, KEY_PLAY_PAUSE, KEY_PREVIOUS -> {
                 val name = when (id) { KEY_NEXT -> "next"; KEY_PREVIOUS -> "previous"; else -> "play/pause" }
-                if (leftToBluetooth(ctx)) {
-                    AppLog.i("CarPlay keys: $name left to the unit (its Bluetooth source has the phone)")
+                // Open Headunit 3XO (2.6.1): next/previous skipped two tracks in 2.6.0 though one press left
+                // here once. "Steering-wheel track buttons" can leave them to the car or always send them, and
+                // every press logs what the unit was playing, so the second sender shows in a drive log.
+                val source = unitSource()
+                val module = App.provide(ctx).topwayCallBridge.moduleConnected
+                val mode = if (id == KEY_PLAY_PAUSE) CarPlaySession.WHEEL_TRACKS_AUTO else CarPlaySession.wheelTrackKeys(ctx)
+                val leave = when (mode) {
+                    CarPlaySession.WHEEL_TRACKS_CAR -> true
+                    CarPlaySession.WHEEL_TRACKS_CARPLAY -> false
+                    else -> source == SOURCE_BLUETOOTH && module
+                }
+                val facts = "(unit source=${source ?: "unreadable"} moduleLink=$module mode=$mode)"
+                if (leave) {
+                    AppLog.i("CarPlay keys: $name left to the unit $facts")
                 } else {
-                    AppLog.i("CarPlay keys: $name to CarPlay")
+                    AppLog.i("CarPlay keys: $name to CarPlay $facts")
                     OpenHeadunitBridge.wheelMediaKey(when (id) { KEY_NEXT -> 1; KEY_PREVIOUS -> -1; else -> 0 })
                 }
             }
@@ -112,14 +124,11 @@ object CarPlayTopwayKeys {
         }
     }
 
-    /** The unit plays its Bluetooth source and the phone is on the module: the unit sends the key itself. */
-    private fun leftToBluetooth(ctx: Context): Boolean {
-        val source = try {
-            java.io.File(SOURCE_FILE).readText().trim().toIntOrNull()
-        } catch (e: Exception) {
-            null
-        }
-        return source == SOURCE_BLUETOOTH && App.provide(ctx).topwayCallBridge.moduleConnected
+    /** The unit's current audio source ([SOURCE_BLUETOOTH] is its Bluetooth music), null when unreadable. */
+    private fun unitSource(): Int? = try {
+        java.io.File(SOURCE_FILE).readText().trim().toIntOrNull()
+    } catch (e: Exception) {
+        null
     }
 
     private fun returnToCarPlay(ctx: Context) {

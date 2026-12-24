@@ -31,6 +31,21 @@ object CarPlaySession {
     private const val KEY_FRAME_END_MARKER = "frame_end_marker"
     private const val KEY_MIC_CHANNEL = "microphone_channel"
     private const val KEY_SHOW_ALL = "show_all_carplay_settings"
+    private const val KEY_WHEEL_TRACKS = "wheel_track_keys"
+    const val WHEEL_TRACKS_AUTO = "auto"
+    const val WHEEL_TRACKS_CARPLAY = "carplay"
+    const val WHEEL_TRACKS_CAR = "car"
+
+    /** "Steering-wheel track buttons" (2.6.1): who sends next/previous to the iPhone during CarPlay. */
+    val wheelTrackModes = listOf(WHEEL_TRACKS_AUTO, WHEEL_TRACKS_CARPLAY, WHEEL_TRACKS_CAR)
+
+    fun wheelTrackKeys(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_WHEEL_TRACKS, WHEEL_TRACKS_AUTO)!!
+            .takeIf { it in wheelTrackModes } ?: WHEEL_TRACKS_AUTO
+
+    fun setWheelTrackKeys(context: Context, value: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_WHEEL_TRACKS, value).apply()
+    }
 
     /** "Show every CarPlay setting" (2.6.0): off shows only the everyday rows of the CarPlay tab. */
     fun showAllSettings(context: Context): Boolean =

@@ -126,6 +126,10 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
             R.string.cp_mic_channel_mix, R.string.cp_mic_channel_mono).map { c.getString(it) }
         items.add(choice("cpMicChannel", R.string.cp_mic_channel, channelLabels,
             session.micChannels.indexOf(session.micChannel(c))) { session.setMicChannel(c, session.micChannels[it]) })
+        val trackLabels = listOf(R.string.cp_wheel_tracks_auto, R.string.cp_wheel_tracks_carplay, R.string.cp_wheel_tracks_car)
+            .map { c.getString(it) }
+        items.add(choice("cpWheelTracks", R.string.cp_wheel_tracks, trackLabels,
+            session.wheelTrackModes.indexOf(session.wheelTrackKeys(c))) { session.setWheelTrackKeys(c, session.wheelTrackModes[it]) })
         val suppressionLabels = listOf(R.string.cp_echo_suppression_strong, R.string.cp_echo_suppression_normal).map { c.getString(it) }
         items.add(choice("cpEchoSuppression", R.string.cp_echo_suppression, suppressionLabels,
             session.echoSuppressions.indexOf(session.echoSuppression(c))) { session.setEchoSuppression(c, session.echoSuppressions[it]) })
@@ -228,7 +232,7 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
         val ESSENTIAL_IDS = setOf(
             "cpNoIdentity", "cpwWireless",
             "cpNightMode", "cpSize",
-            "cpNavVolume", "cpMicBoost", "cpMicChannel", "cpEchoSuppression",
+            "cpNavVolume", "cpMicBoost", "cpMicChannel", "cpEchoSuppression", "cpWheelTracks",
             "cpCopyLogs", "cpConsole",
         )
     }

@@ -1172,7 +1172,7 @@ class Settings(private val context: Context) {
 
     /**
      * The car's "Wireless Android Auto" switch (2.5.5). On: USB and wireless, starting in Wireless
-     * Helper mode on the head unit's own hotspot (the "m3xo" network CarPlay uses), the first time.
+     * Helper mode on the head unit's own hotspot (the "m2xo" network CarPlay uses), the first time.
      * The unit's Android Bluetooth is a stand-in and its module has no Android Auto channel, so the
      * Bluetooth-started Native mode cannot work here; the phone's Wireless Helper app needs none.
      */

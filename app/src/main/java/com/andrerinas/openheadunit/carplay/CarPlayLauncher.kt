@@ -33,7 +33,7 @@ object CarPlayLauncher {
      * 4: echo cancellation on CarPlay calls, which now play on the media speakers.
      * 6: wireless joins over Wi-Fi Direct (no hotspot to set up) instead of DiPlay's car hotspot.
      */
-    private const val CAR_DEFAULTS_VERSION = 6
+    private const val CAR_DEFAULTS_VERSION = 7
 
     /** USB device ids already handed to CarPlay. A re-plug gets a new id and opens CarPlay again. */
     private val handledDeviceIds = HashSet<Int>()
@@ -70,6 +70,12 @@ object CarPlayLauncher {
         if (applied < 5) CarPlaySession.setDropBluetoothDuringCarPlay(context, true)
         // v6: no build before this one let the driver pick a wireless network, so nothing is overridden.
         if (applied < 6) CarPlaySettings.setWifiMode(context, CarPlaySettings.WifiMode.WIFI_DIRECT)
+        // v7 (2.6.1): the car hotspot is renamed m2xo (the driver renames it in Android's hotspot settings too; an
+        // app cannot on Android 10). A fresh name also lets the iPhone drop the m3xo entry 2.6.0 confused.
+        if (applied < 7 && CarPlaySettings.hotspotName(context) == "m3xo") {
+            val error = CarPlaySettings.setHotspot(context, "m2xo", CarPlaySettings.hotspotPassword(context))
+            AppLog.i("CarPlay: car hotspot name m3xo -> m2xo ${error ?: "saved"}")
+        }
         prefs.edit().putInt(KEY_CAR_DEFAULTS, CAR_DEFAULTS_VERSION).apply()
         AppLog.i("CarPlay: car defaults applied (rightHandDrive=$rightHandDrive, wireless over Wi-Fi Direct when chosen)")
     }

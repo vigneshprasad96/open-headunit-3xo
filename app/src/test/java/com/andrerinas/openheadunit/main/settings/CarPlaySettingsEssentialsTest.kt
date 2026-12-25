@@ -30,7 +30,7 @@ class CarPlaySettingsEssentialsTest {
             "cpConnection", "cpwWireless",
             "cpPicture", "cpNightMode", "cpSize",
             "cpSound", "cpNavVolume", "cpMicBoost", "cpMicChannel", "cpWheelTracks", "cpEchoSuppression",
-            "cpTrouble", "cpCopyLogs", "cpConsole",
+            "cpTrouble", "cpCopyLogs", "cpRootCheck", "cpAppleTag", "cpConsole",
             "cpShowAll",
         ), ids)
     }

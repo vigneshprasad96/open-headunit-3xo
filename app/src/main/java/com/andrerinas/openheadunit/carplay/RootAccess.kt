@@ -1,0 +1,146 @@
+package com.andrerinas.openheadunit.carplay
+
+import android.content.Context
+import android.provider.Settings
+import com.andrerinas.openheadunit.carplay.console.ConsoleShell
+import com.andrerinas.openheadunit.utils.AppLog
+import com.shilapi.xcertplay.adb.AdbKeys
+import com.shilapi.xcertplay.adb.LocalAdb
+import java.io.ByteArrayOutputStream
+
+/**
+ * Root on the 3XO's head unit (2.6.5, experimental). Its Android is an engineering build (ro.build.type=eng,
+ * ro.debuggable=1, SELinux permissive) with Android's own /system/xbin/su, which refuses apps but lets the
+ * ADB shell become root. ADB is off on the unit, so: the driver turns on USB debugging once, this app
+ * opens adbd on 127.0.0.1:5555 (setprop works from an app while SELinux is permissive), the unit asks
+ * "Allow debugging?" once, and from then on commands run as root through that local ADB (`su 0`).
+ *
+ * What it is for: the car hotspot is 2.4 GHz (XR829) and Android 10 has no way to add the Apple device
+ * tag an iPhone looks for before it joins a CarPlay hotspot by itself. As root, hostapd_cli adds it to
+ * the running hotspot ([applyAppleTag]) and reads its real channel ([readChannel]) for the Wi-Fi
+ * details sent to the iPhone. Nothing is written to a file: a hotspot restart drops the tag again, so it
+ * is applied at every start while [appleTag] is on.
+ */
+object RootAccess {
+    private const val PREFS = "oh_root"
+    private const val KEY_ROOT_OK = "root_ok"
+    private const val KEY_APPLE_TAG = "apple_tag"
+    private const val SHELL_MS = 8_000
+
+    /**
+     * DiPlay's Apple device element (HotspotJoinElement.apple5Ghz: element 221, payload 00a0400000020021),
+     * written as hostapd's vendor_elements hex: dd, length 8, the payload. DiPlay verified it on 5 GHz only.
+     */
+    const val APPLE_TAG = "dd0800a0400000020021"
+
+    /** Finds hostapd's config and control socket, then runs the hostapd_cli arguments in "$@"-style [args]. */
+    private fun hostapd(args: String) = """
+        H=${'$'}(pidof hostapd | cut -d' ' -f1)
+        CONF=${'$'}(tr '\0' '\n' < /proc/${'$'}H/cmdline 2>/dev/null | grep '\.conf${'$'}' | tail -1)
+        [ -z "${'$'}CONF" ] && CONF=${'$'}(grep -l -r '^ssid=' /data/vendor/wifi /data/misc/wifi 2>/dev/null | grep '\.conf${'$'}' | head -1)
+        CTRL=${'$'}(grep -h '^ctrl_interface=' ${'$'}CONF 2>/dev/null | head -1 | cut -d= -f2- | sed 's/^DIR=//; s/ .*//')
+        [ -z "${'$'}CTRL" ] && for p in /data/vendor/wifi/hostapd/ctrl /data/misc/wifi/hostapd /var/run/hostapd; do [ -e ${'$'}p ] && CTRL=${'$'}p && break; done
+        hostapd_cli ${'$'}{CTRL:+-p ${'$'}CTRL} -i wlan0 $args
+    """.trimIndent()
+
+    fun rootWorked(context: Context): Boolean = prefs(context).getBoolean(KEY_ROOT_OK, false)
+
+    fun appleTag(context: Context): Boolean = prefs(context).getBoolean(KEY_APPLE_TAG, false)
+
+    fun setAppleTag(context: Context, on: Boolean) = prefs(context).edit().putBoolean(KEY_APPLE_TAG, on).apply()
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    sealed class Check(val lines: List<String>) {
+        class NeedsUsbDebugging(lines: List<String>) : Check(lines)
+        class NeedsApproval(lines: List<String>) : Check(lines)
+        class NoAdb(lines: List<String>) : Check(lines)
+        class NoRoot(lines: List<String>) : Check(lines)
+        class Root(lines: List<String>, val channel: Int?) : Check(lines)
+    }
+
+    /**
+     * The driver's "Check root access": each step logged, so a drive log shows how far it got. May show
+     * the unit's "Allow debugging?" prompt. Off the main thread.
+     */
+    fun check(context: Context): Check {
+        val app = context.applicationContext
+        val lines = ArrayList<String>()
+        fun note(line: String) { lines.add(line); AppLog.i("Root: $line") }
+        val debugging = Settings.Global.getInt(app.contentResolver, Settings.Global.ADB_ENABLED, 0)
+        note("USB debugging is ${if (debugging == 1) "on" else "off"}")
+        if (debugging != 1) return Check.NeedsUsbDebugging(lines)
+        note("opening ADB on 127.0.0.1:5555: " + openAdb().replace('\n', ' ').trim())
+        val access = runCatching { LocalAdb(AdbKeys.load(app)).use { it.connect(mayAsk = true) } }
+            .getOrElse { note("ADB failed: ${it.javaClass.simpleName} ${it.message}"); LocalAdb.Access.UNREACHABLE }
+        note("ADB answer: $access")
+        when (access) {
+            LocalAdb.Access.READY -> Unit
+            LocalAdb.Access.NOT_APPROVED -> return Check.NeedsApproval(lines)
+            else -> return Check.NoAdb(lines)
+        }
+        val id = shell(app, "su 0 id")
+        note("su 0 id: ${id?.trim()}")
+        if (id?.contains("uid=0") != true) {
+            prefs(app).edit().putBoolean(KEY_ROOT_OK, false).apply()
+            return Check.NoRoot(lines)
+        }
+        prefs(app).edit().putBoolean(KEY_ROOT_OK, true).apply()
+        // The hotspot's setup, without its password.
+        root(app, hostapd("status") + "\necho conf=${'$'}CONF ctrl=${'$'}CTRL\n" +
+            "grep -v -i -E 'passphrase|psk|password|key' ${'$'}CONF 2>/dev/null | head -40")
+            ?.lines()?.filter { it.isNotBlank() }?.forEach { note("hostapd: $it") }
+        val channel = readChannel(app)
+        note("hotspot channel: ${channel ?: "unknown"}")
+        return Check.Root(lines, channel)
+    }
+
+    /** adbd on TCP 5555, started from this app; works while SELinux is permissive. What getprop says after. */
+    private fun openAdb(): String {
+        val sink = ByteArrayOutputStream()
+        runCatching {
+            ConsoleShell.run(listOf("/system/bin/sh", "-c",
+                "[ \"\$(getprop service.adb.tcp.port)\" = 5555 ] && [ \"\$(getprop init.svc.adbd)\" = running ] || " +
+                    "{ setprop service.adb.tcp.port 5555; setprop ctl.restart adbd; sleep 2; }; " +
+                    "echo adbd=\$(getprop init.svc.adbd) port=\$(getprop service.adb.tcp.port)"), 8, sink)
+        }.onFailure { return "could not run: ${it.message}" }
+        return sink.toString()
+    }
+
+    /** A command as the ADB shell user; null without an approved ADB. Never asks for approval. */
+    private fun shell(context: Context, command: String): String? = runCatching {
+        LocalAdb(AdbKeys.load(context)).use { adb ->
+            if (adb.connect(mayAsk = false) != LocalAdb.Access.READY) null else adb.shell(command, SHELL_MS)
+        }
+    }.getOrNull()
+
+    /** [script] as root (`su 0 sh -c`); null when ADB or root is not there. */
+    fun root(context: Context, script: String): String? =
+        shell(context, "su 0 sh -c '" + script.replace("'", "'\\''") + "'")
+
+    /** The running hotspot's channel from hostapd; null when unknown. */
+    fun readChannel(context: Context): Int? {
+        val out = root(context, hostapd("status")) ?: return null
+        return channelFrom(out)
+    }
+
+    /** "channel=6" or "freq=2437" in `hostapd_cli status`; null when neither is there. */
+    internal fun channelFrom(status: String): Int? {
+        Regex("""(?m)^channel=(\d+)""").find(status)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 0 }?.let { return it }
+        val freq = Regex("""(?m)^freq=(\d+)""").find(status)?.groupValues?.get(1)?.toIntOrNull() ?: return null
+        return when (freq) {
+            2484 -> 14
+            in 2412..2472 -> (freq - 2407) / 5
+            in 5000..5900 -> (freq - 5000) / 5
+            else -> null
+        }
+    }
+
+    /** Adds [APPLE_TAG] to the running hotspot's beacons. What hostapd answered, or null without root. */
+    fun applyAppleTag(context: Context): String? {
+        val out = root(context, hostapd("set vendor_elements $APPLE_TAG") + "\n" + hostapd("update_beacon")) ?: return null
+        val answer = out.lines().filter { it.isNotBlank() }.joinToString(" / ")
+        AppLog.i("Root: Apple tag on the car hotspot: $answer")
+        return answer
+    }
+}

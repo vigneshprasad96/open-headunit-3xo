@@ -201,6 +201,9 @@ object CarPlayWireless {
         // 2.6.4: every car start gets its automatic tries; three misses on one drive no longer stop
         // automatic starts on every later drive until the card is tapped.
         resetAutoMisses(app)
+        // 2.6.5: with root (RootAccess), the hotspot's real channel for the iPhone's Wi-Fi details.
+        com.shilapi.xcertplay.OpenHeadunitFlags.hotspotChannel =
+            { if (RootAccess.rootWorked(app)) RootAccess.readChannel(app) else null }
         switchOnHotspotAtStart(app)
         val filter = IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED)
         // Sent by the Bluetooth process, not this app: it must be able to reach the receiver.
@@ -232,6 +235,13 @@ object CarPlayWireless {
             val now = SystemClock.elapsedRealtime()
             AppLog.i("CarPlay timing: car hotspot at start: %s in %.1f s (%.1f s after the unit started)"
                 .format(result, (now - started) / 1000.0, now / 1000.0))
+            // 2.6.5 experiment: the Apple device tag, which a hotspot restart drops, again at every start.
+            if (RootAccess.appleTag(context) && RootAccess.rootWorked(context)) {
+                Thread.sleep(1_500) // hostapd's control socket comes up just after the hotspot
+                val answer = RootAccess.applyAppleTag(context)
+                AppLog.i("CarPlay timing: Apple tag at start: ${answer ?: "no root"} (%.1f s after the unit started)"
+                    .format(SystemClock.elapsedRealtime() / 1000.0))
+            }
         }, "oh-hotspot-at-start").apply { isDaemon = true }.start()
     }
 

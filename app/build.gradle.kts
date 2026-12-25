@@ -110,8 +110,8 @@ android {
         // 24: the CarPlay modules (DiPlay) and Compose need Android 7.0. The car runs Android 8.1.
         minSdk = 24
         targetSdk = 36
-        versionCode = 157
-        versionName = "2.6.4-3xo"
+        versionCode = 158
+        versionName = "2.6.5-3xo"
         setProperty("archivesBaseName", "${applicationId}_${versionName}")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         multiDexEnabled = true

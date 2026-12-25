@@ -199,6 +199,22 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
             value = c.getString(R.string.cp_copy_logs_desc),
             onClick = { copyLogs() },
         ))
+        // 2.6.5 experiment: root through the unit's own ADB, and Apple's device tag on the car hotspot.
+        val rooted = com.andrerinas.openheadunit.carplay.RootAccess.rootWorked(c)
+        items.add(SettingItem.SettingEntry(
+            stableId = "cpRootCheck",
+            nameResId = R.string.cp_root_check,
+            value = c.getString(if (rooted) R.string.cp_root_check_ok else R.string.cp_root_check_desc),
+            onClick = { rootCheck() },
+        ))
+        items.add(toggle("cpAppleTag", R.string.cp_apple_tag, R.string.cp_apple_tag_desc,
+            com.andrerinas.openheadunit.carplay.RootAccess.appleTag(c)) { on ->
+            com.andrerinas.openheadunit.carplay.RootAccess.setAppleTag(c, on)
+            if (on) Thread({
+                val answer = com.andrerinas.openheadunit.carplay.RootAccess.applyAppleTag(c)
+                AppLog.i("CarPlay settings: Apple tag now: ${answer ?: "no root (Check root access first)"}")
+            }, "oh-apple-tag").start()
+        })
         items.add(SettingItem.SettingEntry(
             stableId = "cpConsole",
             nameResId = R.string.console_title,
@@ -239,7 +255,7 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
             "cpNoIdentity", "cpwWireless",
             "cpNightMode", "cpSize",
             "cpNavVolume", "cpMicBoost", "cpMicChannel", "cpEchoSuppression", "cpWheelTracks",
-            "cpCopyLogs", "cpConsole",
+            "cpCopyLogs", "cpRootCheck", "cpAppleTag", "cpConsole",
         )
     }
 
@@ -444,6 +460,46 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
 
     private fun navLabel(db: Int): String =
         if (db == 0) context.getString(R.string.cp_nav_volume_full) else context.getString(R.string.cp_nav_volume_value, db)
+
+    /**
+     * "Check root access" (2.6.5): opens the unit's ADB, has the driver approve it once, checks `su`, and
+     * shows what it found. Every step also goes to the drive log.
+     */
+    private fun rootCheck() {
+        val app = context.applicationContext
+        val host = activity()
+        ToastUtils.showToast(app, app.getString(R.string.cp_root_check_working), Toast.LENGTH_SHORT, force = true)
+        Thread({
+            val result = runCatching { com.andrerinas.openheadunit.carplay.RootAccess.check(app) }
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                refresh()
+                val check = result.getOrNull()
+                val message = when (check) {
+                    is com.andrerinas.openheadunit.carplay.RootAccess.Check.NeedsUsbDebugging -> app.getString(R.string.cp_root_needs_debugging)
+                    is com.andrerinas.openheadunit.carplay.RootAccess.Check.NeedsApproval -> app.getString(R.string.cp_root_needs_approval)
+                    is com.andrerinas.openheadunit.carplay.RootAccess.Check.NoAdb -> app.getString(R.string.cp_root_no_adb)
+                    is com.andrerinas.openheadunit.carplay.RootAccess.Check.NoRoot -> app.getString(R.string.cp_root_no_root)
+                    is com.andrerinas.openheadunit.carplay.RootAccess.Check.Root ->
+                        app.getString(R.string.cp_root_ok, check.channel?.toString() ?: "?")
+                    null -> app.getString(R.string.cp_root_no_adb) + " (" + result.exceptionOrNull()?.message + ")"
+                }
+                if (host != null && !host.isFinishing) {
+                    val dialog = android.app.AlertDialog.Builder(host).setTitle(R.string.cp_root_check)
+                        .setMessage(message).setPositiveButton(android.R.string.ok, null)
+                    if (check is com.andrerinas.openheadunit.carplay.RootAccess.Check.NeedsUsbDebugging) {
+                        dialog.setNeutralButton(R.string.cp_root_open_developer) { _, _ ->
+                            runCatching {
+                                host.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+                            }.onFailure {
+                                runCatching { host.startActivity(android.content.Intent(android.provider.Settings.ACTION_DEVICE_INFO_SETTINGS)) }
+                            }
+                        }
+                    }
+                    dialog.show()
+                } else ToastUtils.showToast(app, message, Toast.LENGTH_LONG, force = true)
+            }
+        }, "oh-root-check").start()
+    }
 
     /** "Copy logs to USB" (2.5.7): the zip goes to the pendrive, or to Download/OpenHeadunit when none is writable. */
     private fun copyLogs() {

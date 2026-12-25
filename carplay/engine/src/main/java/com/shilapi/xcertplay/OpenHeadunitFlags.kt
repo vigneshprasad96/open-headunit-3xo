@@ -16,6 +16,13 @@ object OpenHeadunitFlags {
     @Volatile var phoneLogCapture: Boolean = false
 
     /**
+     * Open Headunit 3XO (2.6.5): the running car hotspot's channel from the host (read as root from
+     * hostapd), for the iAP2 Wi-Fi details. The XR829 driver reports none, so 0 ("auto") went to the
+     * iPhone. Called on an engine thread; null or 0 when unknown.
+     */
+    @Volatile var hotspotChannel: (() -> Int?)? = null
+
+    /**
      * Wired or wireless CarPlay: the iPhone sent disableBluetooth, asking the car to drop its own
      * Bluetooth link with it so calls and audio go over CarPlay. DiPlay only acts on it for Android's
      * Bluetooth (BYD's, and the wireless bootstrap link); the host drops the link on its own module,

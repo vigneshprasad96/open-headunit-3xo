@@ -122,6 +122,13 @@ internal fun hotspotDriverChannel(
     val logged = HashSet<String>()
     fun note(line: String) { if (logged.add(line)) log(line) }
     val deadline = System.nanoTime() + budgetMillis * 1_000_000
+    // Open Headunit 3XO (2.6.5): the host's reading (hostapd, as root) when it has one.
+    com.shilapi.xcertplay.OpenHeadunitFlags.hotspotChannel?.let { host ->
+        runCatching { host() }.getOrNull()?.takeIf { it > 0 }?.let {
+            log("hotspot channel $it from the host (hostapd)")
+            return it
+        }
+    }
     var attempt = 0
     while (true) {
         attempt++

@@ -135,6 +135,9 @@ class BentoHomeController(
     /** What the iPhone plays over CarPlay (2.6.3), from CarPlay itself: cover, position, play state. */
     private var carPlaySong: OpenHeadunitBridge.Song? = null
     private var stopCarPlaySong: (() -> Unit)? = null
+    /** The cover and track last written to the drive log (2.6.5), so each change is logged once. */
+    private var loggedCover: android.graphics.Bitmap? = null
+    private var loggedTitle: String? = null
     private val radioListener: () -> Unit = {
         renderMusic()
         renderRadioTile()
@@ -395,6 +398,12 @@ class BentoHomeController(
                 setTitle(song?.info?.title?.takeIf { it.isNotBlank() } ?: context.getString(R.string.tv_nothing_playing))
                 musicArtist.text = song?.info?.artist.orEmpty()
                 showArt(song?.artwork)
+                if (song?.artwork !== loggedCover || song?.info?.title != loggedTitle) {
+                    loggedCover = song?.artwork
+                    loggedTitle = song?.info?.title
+                    AppLog.i("BentoHome: CarPlay cover " + (loggedCover?.let { "shown ${it.width}x${it.height}" } ?: "none") +
+                        " for track ${loggedTitle?.take(40) ?: "-"} (cover id ${song?.info?.artworkTransferId})")
+                }
                 playIcon.setImageResource(if (song?.playing == true) R.drawable.sw_ic_pause else R.drawable.sw_ic_play)
                 setState(when {
                     song == null -> null

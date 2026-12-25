@@ -228,6 +228,10 @@ class NowPlayingActivity : BaseActivity() {
         val usable = bitmap?.takeUnless { it.isRecycled }
         if (usable === shownArt) return
         shownArt = usable
+        // 2.6.5: whether a cover reached the screen, and why not, in the drive log.
+        AppLog.i("Now Playing: cover " + (usable?.let { "shown ${it.width}x${it.height}" } ?: "none") + " (" +
+            (if (carPlay()) "CarPlay, track ${song?.info?.title?.take(40) ?: "-"}, cover id ${song?.info?.artworkTransferId}"
+            else "Bluetooth music: TopWay passes no cover") + ")")
         if (usable == null) {
             art.setImageDrawable(null)
             artIcon.visibility = View.VISIBLE

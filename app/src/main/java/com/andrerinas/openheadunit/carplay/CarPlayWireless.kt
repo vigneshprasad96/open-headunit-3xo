@@ -96,6 +96,14 @@ object CarPlayWireless {
      */
     fun onSessionStarted(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!firstSessionLogged && appStartedAt > 0L) {
+            // 2.6.4: one line per car start, so a drive log shows where the seconds went.
+            firstSessionLogged = true
+            val now = SystemClock.elapsedRealtime()
+            AppLog.i("CarPlay timing: session running %.1f s after the unit started, %.1f s after this app started (%s)"
+                .format(now / 1000.0, (now - appStartedAt) / 1000.0,
+                    if (OpenHeadunitBridge.sessionWireless()) "wireless" else "USB"))
+        }
         if (OpenHeadunitBridge.sessionWireless()) prefs.edit().putInt(KEY_AUTO_MISSES, 0).apply()
         val address = moduleLinkAddress?.takeIf(::isAddress) ?: return
         if (OpenHeadunitBridge.sessionWireless() && route(context) == Route.CAR_MODULE) {
@@ -113,6 +121,10 @@ object CarPlayWireless {
     }
 
     @Volatile private var sessionEndedAt = 0L
+
+    /** When this app started (elapsedRealtime), and whether this car start's first session was timed. */
+    @Volatile private var appStartedAt = 0L
+    @Volatile private var firstSessionLogged = false
 
     /** Set when a wired session ended by unplugging: the next start is wanted, quiet period or not. */
     @Volatile private var resumeWanted = false
@@ -183,6 +195,13 @@ object CarPlayWireless {
         if (installed) return
         installed = true
         val app = context.applicationContext
+        appStartedAt = SystemClock.elapsedRealtime()
+        // A long time since the unit started means it woke from sleep rather than booting.
+        AppLog.i("CarPlay timing: app started %.1f s after the unit started".format(appStartedAt / 1000.0))
+        // 2.6.4: every car start gets its automatic tries; three misses on one drive no longer stop
+        // automatic starts on every later drive until the card is tapped.
+        resetAutoMisses(app)
+        switchOnHotspotAtStart(app)
         val filter = IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED)
         // Sent by the Bluetooth process, not this app: it must be able to reach the receiver.
         ContextCompat.registerReceiver(app, aclReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
@@ -196,6 +215,27 @@ object CarPlayWireless {
         }
         main.postDelayed({ startIfIphoneAlreadyConnected(app) }, LAUNCH_CHECK_DELAY_MS)
     }
+
+    /**
+     * 2.6.4: the car hotspot goes on as the app starts, not when a CarPlay attempt begins (about
+     * 5 s into it), so an iPhone that keeps the network saved with Auto-Join joins it in the
+     * background meanwhile. The 3XO's 2.4 GHz hotspot is never joined from CarPlay's Wi-Fi details
+     * alone; an iPhone already on it connected within 0.1-2.3 s in the drive logs.
+     */
+    private fun switchOnHotspotAtStart(context: Context) {
+        if (!CarPlaySettings.wireless(context)) return
+        Thread({
+            val started = SystemClock.elapsedRealtime()
+            val result = runCatching {
+                OpenHeadunitBridge.switchOnCarHotspot(context, HOTSPOT_AT_START_MS) { AppLog.i("CarPlay wireless: $it") }
+            }.getOrElse { "failed: ${it.javaClass.simpleName} ${it.message}" } ?: return@Thread
+            val now = SystemClock.elapsedRealtime()
+            AppLog.i("CarPlay timing: car hotspot at start: %s in %.1f s (%.1f s after the unit started)"
+                .format(result, (now - started) / 1000.0, now / 1000.0))
+        }, "oh-hotspot-at-start").apply { isDaemon = true }.start()
+    }
+
+    private const val HOTSPOT_AT_START_MS = 15_000L
 
     /** The module's last reported link, so a routine "still connected" answer is not a new connection. */
     @Volatile private var moduleLinked = false
@@ -256,6 +296,8 @@ object CarPlayWireless {
             val address = intent.getStringExtra(bt.EXTRA_BT_ADDRESS)
             intent.getStringExtra(bt.EXTRA_BT_NAME)?.takeIf { it.isNotBlank() }?.let { carBluetoothName = it }
             val news = !moduleLinked || !sameAddress(address, moduleLinkedAddress)
+            if (news && !moduleLinked) AppLog.i("CarPlay timing: phone on the car's Bluetooth %.1f s after the unit started"
+                .format(SystemClock.elapsedRealtime() / 1000.0))
             moduleLinked = true
             moduleLinkedAddress = address
             moduleLinkAddress = address

@@ -107,6 +107,21 @@ object OpenHeadunitBridge {
     fun nowPlaying(): CarPlayNowPlaying? = controller()?.nowPlayingSnapshot()
 
     /**
+     * Open Headunit 3XO (2.6.4): switches the car hotspot on as the unit starts, so an iPhone that keeps
+     * it saved (with Auto-Join) is already on it when CarPlay starts; CarPlay otherwise turned it on only
+     * once an attempt began. Only for wireless CarPlay on the car hotspot with "turn the car hotspot on"
+     * set. Blocks up to [timeoutMillis]: call off the main thread. Null when not wanted, else what happened.
+     */
+    fun switchOnCarHotspot(context: Context, timeoutMillis: Long, log: (String) -> Unit): String? {
+        val app = context.applicationContext
+        if (!com.shilapi.xcertplay.network.CarHotspotSettings.shouldEnable(app,
+                AirPlayPersistence.loadWirelessEnabled(app), AirPlayPersistence.loadWirelessHotspotMode(app))) return null
+        if (com.shilapi.xcertplay.network.CarHotspotStatus.isEnabled(app) == true) return "already on"
+        return com.shilapi.xcertplay.network.CarHotspotTethering.enable(
+            app, isCancelled = { false }, timeoutMillis = timeoutMillis, log = log).diagnostic
+    }
+
+    /**
      * What the iPhone plays over CarPlay, for the host's own screens (the home's music bar and its
      * Now Playing page). [artwork] is the host's own copy: DiPlay recycles the covers it caches.
      */

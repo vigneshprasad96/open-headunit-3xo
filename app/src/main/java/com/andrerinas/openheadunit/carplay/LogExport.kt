@@ -40,12 +40,14 @@ object LogExport {
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
         val name = "openheadunit-logs-$stamp.zip"
         val tried = ArrayList<String>()
+        // Run once even when the first place to write fails.
+        val unitCheck = lazy { runCatching { UnitCheck.report(app) }.getOrElse { "unit check failed: $it" } }
         for (dir in usbCandidates(app, tried)) {
             val target = File(dir, name)
             val ok = runCatching {
                 dir.mkdirs()
                 java.io.FileOutputStream(target).use { out ->
-                    writeZip(app, NonClosing(out), stamp, tried)
+                    writeZip(app, NonClosing(out), stamp, tried, unitCheck)
                     out.flush()
                     // A USB drive caches writes: without this the file was 0 bytes once unplugged (2.5.7).
                     out.fd.sync()
@@ -58,7 +60,7 @@ object LogExport {
             }
             runCatching { target.delete() }
         }
-        val saved = saveToDownloads(app, name) { out -> writeZip(app, out, stamp, tried) }
+        val saved = saveToDownloads(app, name) { out -> writeZip(app, out, stamp, tried, unitCheck) }
         AppLog.i("LogExport: no writable USB (${tried.size} tried); saved to $saved")
         return Result(saved, false, -1)
     }
@@ -104,7 +106,7 @@ object LogExport {
         override fun close() = flush()
     }
 
-    private fun writeZip(context: Context, out: OutputStream, stamp: String, tried: List<String>) {
+    private fun writeZip(context: Context, out: OutputStream, stamp: String, tried: List<String>, unitCheck: Lazy<String>) {
         ZipOutputStream(out.buffered()).use { zip ->
             fun addDir(dir: File, prefix: String) {
                 dir.walkTopDown().filter { it.isFile }.forEach { file ->
@@ -119,6 +121,10 @@ object LogExport {
             addDir(DriveLog.root(context), "drive-logs")
             addDir(File(base, "crashes"), "crashes")
             addDir(File(context.applicationInfo.dataDir, "shared_prefs"), "settings")
+            // 2.6.4: the unit's own read-only check (root, boot, Wi-Fi), as the laptop console would not connect in the car.
+            zip.putNextEntry(ZipEntry("unit-check.txt"))
+            zip.write(unitCheck.value.toByteArray())
+            zip.closeEntry()
             zip.putNextEntry(ZipEntry("info.txt"))
             zip.write(buildString {
                 appendLine("Open Headunit ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ${BuildConfig.GIT_SHA}")

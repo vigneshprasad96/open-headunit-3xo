@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Now Playing, full screen (2.6.3): opened from the home's music bar for CarPlay and Bluetooth music.
+
+    The album cover large on the left; on the right the source, song, artist and album, the progress
+    bar with elapsed and remaining time, previous / play / next, and Open CarPlay. The cover's colours,
+    blurred, fill the screen behind it.
+-->
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <com.andrerinas.openheadunit.main.synthwave.SynthwaveBackdropView
+        android:id="@+id/sw_backdrop"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no" />
+
+    <!-- The cover's colours, shrunk to a few pixels and drawn back up: a soft blur -->
+    <ImageView
+        android:id="@+id/np_ambient"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:visibility="gone"
+        android:importantForAccessibility="no" />
+
+    <View
+        android:id="@+id/np_ambient_shade"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#A6000000"
+        android:visibility="gone" />
+
+    <include layout="@layout/view_sw_screen_header" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginLeft="24dp"
+        android:layout_marginRight="24dp"
+        android:layout_marginTop="76dp"
+        android:layout_marginBottom="16dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:baselineAligned="false">
+
+        <!-- The cover -->
+        <FrameLayout
+            android:id="@+id/np_art_card"
+            android:layout_width="372dp"
+            android:layout_height="372dp"
+            android:background="?attr/uiCardBg">
+
+            <ImageView
+                android:id="@+id/np_art_icon"
+                android:layout_width="96dp"
+                android:layout_height="96dp"
+                android:layout_gravity="center"
+                android:alpha="0.6"
+                android:importantForAccessibility="no"
+                app:srcCompat="@drawable/sw_ic_music" />
+
+            <ImageView
+                android:id="@+id/np_art"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="centerCrop"
+                android:importantForAccessibility="no" />
+
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_marginLeft="32dp"
+            android:orientation="vertical"
+            android:gravity="center_vertical">
+
+            <!-- "● CarPlay · Playing" -->
+            <TextView
+                android:id="@+id/np_source"
+                style="@style/SwText.Label"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/np_title"
+                style="@style/SwText.Big"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:textColor="@color/tv_white"
+                android:textSize="38sp"
+                android:ellipsize="marquee"
+                android:marqueeRepeatLimit="marquee_forever"
+                android:singleLine="true" />
+
+            <TextView
+                android:id="@+id/np_artist"
+                style="@style/SwText"
+                android:layout_width="match_parent"
+                android:layout_marginTop="8dp"
+                android:textColor="?attr/uiTextSoft"
+                android:textSize="24sp"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/np_album"
+                style="@style/SwText.Label"
+                android:layout_width="match_parent"
+                android:layout_marginTop="6dp"
+                android:textSize="18sp"
+                android:ellipsize="end" />
+
+            <!-- Progress: 1:42 ━━━━●──── -1:38 -->
+            <LinearLayout
+                android:id="@+id/np_progress_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="22dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/np_elapsed"
+                    style="@style/SwText.Clock"
+                    android:minWidth="56dp"
+                    android:textSize="18sp" />
+
+                <ProgressBar
+                    android:id="@+id/np_progress"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="0dp"
+                    android:layout_height="8dp"
+                    android:layout_weight="1"
+                    android:layout_marginLeft="12dp"
+                    android:layout_marginRight="12dp"
+                    android:max="1000"
+                    android:progressDrawable="?attr/uiProgress" />
+
+                <TextView
+                    android:id="@+id/np_remaining"
+                    style="@style/SwText.Clock"
+                    android:minWidth="62dp"
+                    android:gravity="end"
+                    android:textSize="18sp" />
+
+            </LinearLayout>
+
+            <!-- ⏮  ( ⏯ )  ⏭ -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="76dp"
+                android:layout_marginTop="22dp"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:id="@+id/np_prev"
+                    style="@style/SwButton"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:layout_marginRight="12dp"
+                    android:contentDescription="@string/tv_previous">
+                    <ImageView
+                        android:layout_width="34dp"
+                        android:layout_height="34dp"
+                        android:layout_gravity="center"
+                        android:importantForAccessibility="no"
+                        android:duplicateParentState="true"
+                        app:srcCompat="@drawable/sw_ic_prev" />
+                </FrameLayout>
+
+                <FrameLayout
+                    android:id="@+id/np_play"
+                    style="@style/SwButton"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1.4"
+                    android:contentDescription="@string/tv_play_pause">
+                    <ImageView
+                        android:id="@+id/np_play_icon"
+                        android:layout_width="38dp"
+                        android:layout_height="38dp"
+                        android:layout_gravity="center"
+                        android:importantForAccessibility="no"
+                        app:srcCompat="@drawable/sw_ic_pause"
+                        app:tint="?attr/uiHighlight" />
+                </FrameLayout>
+
+                <FrameLayout
+                    android:id="@+id/np_next"
+                    style="@style/SwButton"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:layout_marginLeft="12dp"
+                    android:contentDescription="@string/tv_next">
+                    <ImageView
+                        android:layout_width="34dp"
+                        android:layout_height="34dp"
+                        android:layout_gravity="center"
+                        android:importantForAccessibility="no"
+                        android:duplicateParentState="true"
+                        app:srcCompat="@drawable/sw_ic_next" />
+                </FrameLayout>
+
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/np_open"
+                style="@style/SwButton.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="52dp"
+                android:layout_gravity="end"
+                android:layout_marginTop="16dp"
+                android:background="?attr/uiBtnBg"
+                android:gravity="center"
+                android:paddingLeft="22dp"
+                android:paddingRight="22dp"
+                android:textSize="18sp"
+                android:text="@string/np_open_carplay" />
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+</FrameLayout>

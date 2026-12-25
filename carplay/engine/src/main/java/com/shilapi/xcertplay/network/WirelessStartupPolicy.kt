@@ -8,11 +8,16 @@ object WirelessStartupPolicy {
     const val HOTSPOT_READY_MILLIS = 15_000L
     const val INTERFACE_POLL_MILLIS = 250L
     const val STABLE_SAMPLES = 3
-    const val FIRST_TCP_MILLIS = 30_000L
+    /**
+     * Open Headunit 3XO (2.6.3): two minutes, not 30 s. The 3XO's hotspot is 2.4 GHz, which an iPhone
+     * does not join from CarPlay's Wi-Fi details; it joins once the driver picks the network, and
+     * every 30 s restart (six in a row) took the hotspot's CarPlay service away while that happened.
+     */
+    const val FIRST_TCP_MILLIS = 120_000L
     /**
      * After the phone's session SETUP (deviceID), a good connection renders a frame within
      * 0.2–0.5s. Five seconds is about ten times that headroom, so a handshake that never
-     * reaches a session retries sooner. The 30s first-TCP budget only covers joining Wi-Fi
+     * reaches a session retries sooner. The first-TCP budget only covers joining Wi-Fi
      * before any connection. TCP keepalive's 20s peer-health deadline does not fail bring-up.
      */
     const val SETUP_SESSION_WAIT_MILLIS = 5_000L

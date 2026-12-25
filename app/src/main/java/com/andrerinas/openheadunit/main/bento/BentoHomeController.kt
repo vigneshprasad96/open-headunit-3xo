@@ -20,6 +20,7 @@ import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.main.theme.UiTheme
 import com.andrerinas.openheadunit.carplay.CarPlayHomeCard
 import com.andrerinas.openheadunit.carplay.CarPlayLauncher
+import com.shilapi.xcertplay.OpenHeadunitBridge
 import com.andrerinas.openheadunit.connection.CommManager
 import com.andrerinas.openheadunit.connection.carkey.topway.TopwayBluetooth
 import com.andrerinas.openheadunit.connection.carkey.topway.TopwayMusicBridge
@@ -130,6 +131,10 @@ class BentoHomeController(
         renderAll()
     }
     private val nowPlayingListener: () -> Unit = { renderMusic() }
+
+    /** What the iPhone plays over CarPlay (2.6.3), from CarPlay itself: cover, position, play state. */
+    private var carPlaySong: OpenHeadunitBridge.Song? = null
+    private var stopCarPlaySong: (() -> Unit)? = null
     private val radioListener: () -> Unit = {
         renderMusic()
         renderRadioTile()
@@ -142,7 +147,7 @@ class BentoHomeController(
         }
     }
 
-    /** Moves Android Auto's progress bar along between the phone's reports. */
+    /** Moves Android Auto's and CarPlay's progress bar along between the phone's reports. */
     private val progressTick = object : Runnable {
         override fun run() {
             if (renderProgress()) main.postDelayed(this, PROGRESS_TICK_MS)
@@ -216,6 +221,10 @@ class BentoHomeController(
         }
         radio.attach(this, radioListener)
         AaNowPlaying.onChanged = nowPlayingListener
+        stopCarPlaySong = OpenHeadunitBridge.observeNowPlaying { song ->
+            carPlaySong = song
+            renderMusic()
+        }
         main.post(clockTick)
         renderAll()
     }
@@ -240,6 +249,8 @@ class BentoHomeController(
         music.detach()
         radio.detach(this, radioListener)
         if (AaNowPlaying.onChanged === nowPlayingListener) AaNowPlaying.onChanged = null
+        stopCarPlaySong?.invoke()
+        stopCarPlaySong = null
     }
 
     /** Called by HomeFragment whenever the connection state it watches changes, CarPlay's included. */
@@ -309,11 +320,18 @@ class BentoHomeController(
 
     // --- Now Playing --------------------------------------------------------------------------
 
-    private enum class Source { ANDROID_AUTO, RADIO, BLUETOOTH, NONE }
+    private enum class Source { ANDROID_AUTO, RADIO, CARPLAY, BLUETOOTH, NONE }
 
+    /**
+     * 2.6.3: CarPlay comes before Bluetooth. Until then a CarPlay session showed TopWay's Bluetooth
+     * feed of the same iPhone: no cover, no position, a title that lagged the skips, and buttons that
+     * went through TopWay's Bluetooth app instead of CarPlay.
+     */
     private fun source(): Source = when {
         projecting() -> Source.ANDROID_AUTO
-        radio.isPlaying || radioOffFromCard -> Source.RADIO
+        radio.isPlaying -> Source.RADIO
+        OpenHeadunitBridge.sessionActive() -> Source.CARPLAY
+        radioOffFromCard -> Source.RADIO
         callBridge.isAvailable && callBridge.moduleConnected -> Source.BLUETOOTH
         else -> Source.NONE
     }
@@ -331,9 +349,9 @@ class BentoHomeController(
         musicChip.visibility = View.GONE
         musicControls.alpha = 1f
         val source = source()
-        // The card itself opens only screens of this app: Android Auto or the radio. On Bluetooth
-        // audio (or with nothing playing) it is not pressable at all; its buttons still work.
-        val cardOpens = source == Source.ANDROID_AUTO || source == Source.RADIO
+        // The card opens a screen of this app: Android Auto, the radio, or (2.6.3) Now Playing for
+        // CarPlay and Bluetooth music. With nothing playing it is not pressable; its buttons still work.
+        val cardOpens = source != Source.NONE
         musicCard.isClickable = cardOpens
         musicCard.isFocusable = cardOpens
         // The radio gets one button, its power; the others get previous, play and next.
@@ -371,6 +389,19 @@ class BentoHomeController(
                 playIcon.setImageResource(R.drawable.sw_ic_power)
                 setState(if (radio.isPlaying) R.string.sw_playing else null)
             }
+            Source.CARPLAY -> {
+                val song = carPlaySong?.takeIf { it.hasTrack }
+                setChip(R.drawable.sw_ic_carplay, context.getString(R.string.tv_source_carplay))
+                setTitle(song?.info?.title?.takeIf { it.isNotBlank() } ?: context.getString(R.string.tv_nothing_playing))
+                musicArtist.text = song?.info?.artist.orEmpty()
+                showArt(song?.artwork)
+                playIcon.setImageResource(if (song?.playing == true) R.drawable.sw_ic_pause else R.drawable.sw_ic_play)
+                setState(when {
+                    song == null -> null
+                    song.playing -> R.string.sw_playing
+                    else -> R.string.sw_paused
+                })
+            }
             Source.BLUETOOTH -> {
                 setChip(R.drawable.sw_ic_bluetooth, context.getString(R.string.tv_source_bt))
                 setTitle(songText(music.title).ifBlank { context.getString(R.string.tv_source_bt) })
@@ -404,15 +435,8 @@ class BentoHomeController(
         musicState.text = "● " + parts.joinToString(" · ")
     }
 
-    /**
-     * A phone with no song details sends placeholders over Bluetooth ("Not Provided", "Unknown").
-     * Those read as a song name, so they count as nothing.
-     */
-    private fun songText(value: String): String {
-        val text = value.trim()
-        return if (text.equals("Not Provided", ignoreCase = true) || text.equals("Unknown", ignoreCase = true) ||
-            text.equals("<unknown>", ignoreCase = true)) "" else text
-    }
+    /** [BentoUi.songText]: Bluetooth placeholders ("Not Provided") count as no song. */
+    private fun songText(value: String): String = BentoUi.songText(value)
 
     /** The source's name, shown by [setState]. */
     private var sourceLabel = ""
@@ -423,24 +447,34 @@ class BentoHomeController(
         sourceLabel = text
     }
 
-    /** Android Auto's elapsed and remaining time. True while it should keep ticking. */
+    /** Android Auto's or CarPlay's elapsed and remaining time. True while it should keep ticking. */
     private fun renderProgress(): Boolean {
-        val duration = AaNowPlaying.durationMs
-        if (source() != Source.ANDROID_AUTO || duration <= 0L) {
+        val now = SystemClock.elapsedRealtime()
+        var duration = 0L
+        var position = -1L
+        var playing = false
+        when (source()) {
+            Source.ANDROID_AUTO -> {
+                duration = AaNowPlaying.durationMs
+                position = AaNowPlaying.currentPositionMs(now)
+                playing = AaNowPlaying.isPlaying
+            }
+            Source.CARPLAY -> carPlaySong?.takeIf { it.hasTrack }?.let { song ->
+                duration = song.durationMillis ?: 0L
+                position = song.elapsedMillis(now) ?: -1L
+                playing = song.playing
+            }
+            else -> Unit
+        }
+        if (duration <= 0L || position < 0L) {
             progressRow.visibility = View.GONE
             return false
         }
-        val position = AaNowPlaying.currentPositionMs(SystemClock.elapsedRealtime())
         progressRow.visibility = View.VISIBLE
         progressBar.progress = ((position * 1000L) / duration).toInt().coerceIn(0, 1000)
-        elapsed.text = formatTime(position)
-        remaining.text = "-" + formatTime((duration - position).coerceAtLeast(0L))
-        return AaNowPlaying.isPlaying
-    }
-
-    private fun formatTime(ms: Long): String {
-        val total = ms / 1000L
-        return "%d:%02d".format(total / 60L, total % 60L)
+        elapsed.text = BentoUi.formatTime(position)
+        remaining.text = "-" + BentoUi.formatTime(duration - position)
+        return playing
     }
 
     private fun showArt(bitmap: android.graphics.Bitmap?) {
@@ -560,6 +594,15 @@ class BentoHomeController(
                 MediaAction.PLAY_PAUSE -> music.playPause()
                 MediaAction.NEXT -> music.next()
             }
+            // As presses, the way the steering wheel's go (2.6.3; before, TopWay's Bluetooth app).
+            Source.CARPLAY -> {
+                val sent = when (action) {
+                    MediaAction.PREVIOUS -> OpenHeadunitBridge.previous()
+                    MediaAction.PLAY_PAUSE -> OpenHeadunitBridge.playPause()
+                    MediaAction.NEXT -> OpenHeadunitBridge.next()
+                }
+                AppLog.i("BentoHome: ${action.name.lowercase()} to CarPlay from Now Playing (sent=$sent)")
+            }
             Source.NONE -> Unit
         }
     }
@@ -568,8 +611,9 @@ class BentoHomeController(
         when (source()) {
             Source.ANDROID_AUTO -> openProjection()
             Source.RADIO -> BentoRadioActivity.open(context)
-            // The card's own buttons drive Bluetooth audio; TopWay's app stays closed.
-            Source.BLUETOOTH, Source.NONE -> Unit
+            // The full Now Playing page; TopWay's Bluetooth app stays closed.
+            Source.CARPLAY, Source.BLUETOOTH -> NowPlayingActivity.open(context)
+            Source.NONE -> Unit
         }
     }
 

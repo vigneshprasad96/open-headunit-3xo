@@ -3,6 +3,8 @@ package com.shilapi.xcertplay
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.os.SystemClock
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -103,6 +105,40 @@ object OpenHeadunitBridge {
     fun previous(): Boolean = controller()?.sendMediaButton(CarPlayMediaButton.PREVIOUS) == true
 
     fun nowPlaying(): CarPlayNowPlaying? = controller()?.nowPlayingSnapshot()
+
+    /**
+     * What the iPhone plays over CarPlay, for the host's own screens (the home's music bar and its
+     * Now Playing page). [artwork] is the host's own copy: DiPlay recycles the covers it caches.
+     */
+    class Song internal constructor(
+        val info: CarPlayNowPlaying,
+        val artwork: Bitmap?,
+        private val snapshot: ClusterMusicState.Snapshot,
+    ) {
+        val hasTrack: Boolean get() = !info.title.isNullOrBlank() || !info.artist.isNullOrBlank()
+        val playing: Boolean get() = info.playing
+        val durationMillis: Long? get() = info.durationMillis?.takeIf { it > 0 }
+
+        /** The position now: the iPhone's last report, moved on while it plays; null when unknown. */
+        fun elapsedMillis(now: Long = SystemClock.elapsedRealtime()): Long? = ClusterPlayerView.elapsed(snapshot, now)
+    }
+
+    /**
+     * Calls [listener] on the main thread with the song now and on every change (track, cover, play
+     * state, position report). Call from the main thread; the returned function stops it.
+     */
+    fun observeNowPlaying(listener: (Song) -> Unit): () -> Unit {
+        var source: Bitmap? = null
+        var copy: Bitmap? = null
+        return ClusterMusicState.observe { state ->
+            val art = state.artwork?.takeUnless { it.isRecycled }
+            if (art !== source) {
+                source = art
+                copy = art?.let { runCatching { it.copy(it.config ?: Bitmap.Config.ARGB_8888, false) }.getOrNull() }
+            }
+            listener(Song(state.info, copy, state))
+        }
+    }
 
     /**
      * Ends CarPlay for an iPhone that was unplugged: DiPlay itself only sees a lost link and keeps

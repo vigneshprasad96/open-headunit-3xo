@@ -7,6 +7,31 @@ import android.view.View
 /** Small pieces every bento screen shares. */
 object BentoUi {
 
+    /**
+     * A phone with no song details sends placeholders over Bluetooth ("Not Provided", "Unknown").
+     * Those read as a song name, so they count as nothing.
+     */
+    fun songText(value: String?): String {
+        val text = value.orEmpty().trim()
+        return if (text.equals("Not Provided", ignoreCase = true) || text.equals("Unknown", ignoreCase = true) ||
+            text.equals("<unknown>", ignoreCase = true)) "" else text
+    }
+
+    /** "1:42" from milliseconds. */
+    fun formatTime(ms: Long): String {
+        val total = ms.coerceAtLeast(0L) / 1000L
+        return "%d:%02d".format(total / 60L, total % 60L)
+    }
+
+    /**
+     * The album's colours across a whole view: the art shrunk to a few pixels and drawn back up with
+     * filtering, a soft blur on any Android version for almost no work.
+     */
+    fun ambient(context: android.content.Context, bitmap: android.graphics.Bitmap): android.graphics.drawable.Drawable? =
+        runCatching { android.graphics.Bitmap.createScaledBitmap(bitmap, 6, 6, true) }.getOrNull()?.let {
+            android.graphics.drawable.BitmapDrawable(context.resources, it).apply { isFilterBitmap = true }
+        }
+
     /** A slight press-in under a finger and a lift under a D-pad or rotary knob, the way a TV home answers. */
     @SuppressLint("ClickableViewAccessibility")
     fun addPressFeedback(view: View, focusScale: Float = 1.04f) {

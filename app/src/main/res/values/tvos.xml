@@ -151,6 +151,9 @@
     <string name="tv_wifi_off">Wi-Fi not connected</string>
     <string name="tv_source_aa">Android Auto</string>
     <string name="tv_source_bt">Bluetooth</string>
+    <string name="tv_source_carplay">CarPlay</string>
+    <string name="np_header">Now Playing</string>
+    <string name="np_open_carplay">Open CarPlay</string>
     <string name="tv_source_radio">Radio</string>
     <string name="tv_nothing_playing">Nothing playing</string>
     <string name="tv_connect_to_play">Connect your phone to play music</string>

@@ -84,6 +84,14 @@ class ThemedHomeInflateTest {
     @Test
     fun classicHome() = draw(inflate(R.style.UiTheme_Synthwave, R.layout.fragment_home_bento))
 
+    /** 2.6.3's full-page Now Playing, in every look the app has. */
+    @Test
+    fun nowPlayingPageInEveryTheme() {
+        for (theme in listOf(R.style.UiTheme_Synthwave, R.style.UiTheme_Aurora, R.style.UiTheme_Glass, R.style.UiTheme_Horizon)) {
+            draw(inflate(theme, R.layout.activity_bento_now_playing))
+        }
+    }
+
     /**
      * The whole home as the car runs it: HomeFragment in an activity, with the real App and the look
      * chosen in settings. HomeFragment builds, binds and decorates the themed home itself and falls

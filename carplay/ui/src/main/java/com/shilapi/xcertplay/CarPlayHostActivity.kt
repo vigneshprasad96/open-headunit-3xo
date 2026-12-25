@@ -7668,7 +7668,11 @@ open class CarPlayHostActivity : ComponentActivity() {
             } else res.getString(R.string.status_hotspot_ready, backend, ssid, band, if (channel == 0) res.getString(R.string.auto_value) else channel.toString())
         CarPlayStatus.WaitingForPairedIphone -> res.getString(R.string.waiting_for_paired_iphone)
         CarPlayStatus.ConnectingBluetooth -> res.getString(R.string.connecting_bluetooth)
-        CarPlayStatus.RunningWireless -> res.getString(R.string.wireless_carplay_control_running)
+        // Open Headunit 3XO (2.6.3): the car's 2.4 GHz hotspot is never joined by the iPhone on its own; it
+        // connects once the network is saved there (with Auto-Join), so the wait says where to pick it.
+        CarPlayStatus.RunningWireless -> if (wirelessHotspotMode == WirelessHotspotMode.MANUAL)
+            res.getString(R.string.oh_wireless_join_hotspot, CarPlaySettings.hotspotName(this@CarPlayHostActivity))
+            else res.getString(R.string.wireless_carplay_control_running)
         CarPlayStatus.WirelessActive, CarPlayStatus.WirelessActiveFallback -> res.getString(R.string.wireless_carplay_active)
         CarPlayStatus.DiscoveringIphone -> res.getString(R.string.discovering_iphone)
         CarPlayStatus.WaitingForIphone -> res.getString(R.string.waiting_for_iphone_over_usb)

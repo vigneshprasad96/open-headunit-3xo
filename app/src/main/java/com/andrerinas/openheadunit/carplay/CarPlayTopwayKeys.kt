@@ -3,6 +3,7 @@ package com.andrerinas.openheadunit.carplay
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.connection.carkey.topway.TwUtilChannel
 import com.andrerinas.openheadunit.input.TopwayKey
@@ -40,6 +41,7 @@ object CarPlayTopwayKeys {
     private val main = Handler(Looper.getMainLooper())
     private var channel: TwUtilChannel? = null
     private var appContext: Context? = null
+    private val repeats = WheelRepeatGuard()
 
     fun install(context: Context) {
         appContext = context.applicationContext
@@ -101,6 +103,12 @@ object CarPlayTopwayKeys {
             KEY_VOICE -> AppLog.i("CarPlay keys: voice, Siri (sent=${OpenHeadunitBridge.requestSiri()})")
             KEY_NEXT, KEY_PLAY_PAUSE, KEY_PREVIOUS -> {
                 val name = when (id) { KEY_NEXT -> "next"; KEY_PREVIOUS -> "previous"; else -> "play/pause" }
+                // Open Headunit 3XO (2.6.3): a held wheel button repeats about every 0.24 s (the 2.6.2 drive
+                // log had one previous become five presses within a second), and each copy skipped a song.
+                if (!repeats.accept(id, SystemClock.uptimeMillis())) {
+                    AppLog.i("CarPlay keys: $name repeat ignored, button held (arg1=$arg1 arg2=$arg2)")
+                    return
+                }
                 // Open Headunit 3XO (2.6.1): next/previous skipped two tracks in 2.6.0 though one press left
                 // here once. "Steering-wheel track buttons" can leave them to the car or always send them, and
                 // every press logs what the unit was playing, so the second sender shows in a drive log.
@@ -112,7 +120,7 @@ object CarPlayTopwayKeys {
                     CarPlaySession.WHEEL_TRACKS_CARPLAY -> false
                     else -> source == SOURCE_BLUETOOTH && module
                 }
-                val facts = "(unit source=${source ?: "unreadable"} moduleLink=$module mode=$mode)"
+                val facts = "(unit source=${source ?: "unreadable"} moduleLink=$module mode=$mode arg1=$arg1 arg2=$arg2)"
                 if (leave) {
                     AppLog.i("CarPlay keys: $name left to the unit $facts")
                 } else {

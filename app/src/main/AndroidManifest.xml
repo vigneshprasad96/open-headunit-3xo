@@ -288,6 +288,14 @@
             android:theme="@style/AppTheme" />
 
         <activity
+            android:name=".main.bento.NowPlayingActivity"
+            android:configChanges="keyboardHidden|uiMode|orientation|screenSize"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.andrerinas.openheadunit.bento.nowplaying"
+            android:theme="@style/AppTheme" />
+
+        <activity
             android:name=".main.bento.BentoRadioActivity"
             android:configChanges="keyboardHidden|uiMode|orientation|screenSize"
             android:exported="false"

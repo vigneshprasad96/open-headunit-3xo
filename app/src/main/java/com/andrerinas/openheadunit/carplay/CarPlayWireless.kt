@@ -83,7 +83,10 @@ object CarPlayWireless {
 
     /** The phone the car's module had when a module CarPlay session last started: that phone starts CarPlay. */
     private fun modulePhone(context: Context): String? =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_MODULE_PHONE, null)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_MODULE_PHONE, null)?.takeIf(::isAddress)
+
+    /** A Bluetooth address with all twelve digits. TopWay's link broadcast often names none (""). */
+    fun isAddress(value: String?): Boolean = sameAddress(value, value)
 
     @Volatile private var moduleLinkAddress: String? = null
 
@@ -94,7 +97,7 @@ object CarPlayWireless {
     fun onSessionStarted(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (OpenHeadunitBridge.sessionWireless()) prefs.edit().putInt(KEY_AUTO_MISSES, 0).apply()
-        val address = moduleLinkAddress ?: return
+        val address = moduleLinkAddress?.takeIf(::isAddress) ?: return
         if (OpenHeadunitBridge.sessionWireless() && route(context) == Route.CAR_MODULE) {
             prefs.edit().putString(KEY_MODULE_PHONE, address).apply()
         }
@@ -238,8 +241,8 @@ object CarPlayWireless {
      * Android Bluetooth route: the chosen iPhone joining the car's Bluetooth is the driver getting
      * in, so CarPlay starts (DiPlay then reaches the same iPhone over Android's Bluetooth).
      *
-     * Module route: until a CarPlay session has run over the module, any phone starts an attempt;
-     * from then on only that iPhone does, so an Android phone on the car's Bluetooth is left alone.
+     * Module route: any phone starts an attempt, so every paired iPhone gets CarPlay; the
+     * automatic-start limit stops the attempts for a phone that never reaches a session.
      */
     private val moduleLinkReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -273,11 +276,11 @@ object CarPlayWireless {
                 }
                 return
             }
-            val remembered = modulePhone(app)
-            if (remembered != null && !sameAddress(address, remembered)) {
-                AppLog.i("CarPlay wireless: a phone other than the CarPlay iPhone connected to the car's Bluetooth; not starting")
-                return
-            }
+            // Open Headunit 3XO (2.6.3): any phone on the car's Bluetooth starts an attempt, so every paired
+            // iPhone gets CarPlay (the driver's choice). 2.6.2 started only for the phone of the last session,
+            // but TopWay's broadcast names no address, "" was saved, and every phone, the driver's own iPhone
+            // included, counted as another: CarPlay never started by itself. A phone with no CarPlay (an
+            // Android phone) uses up the automatic-start limit ([MAX_AUTO_MISSES]) and is left alone.
             maybeStart(app, "a phone connected to the car's Bluetooth")
         }
     }

@@ -36,6 +36,14 @@ class RootAccessTest {
         assertNull(RootAccess.channelFrom("FAIL\n"))
     }
 
+    @Test fun channelFromAndroidsWifiReport() {
+        assertEquals(6, RootAccess.channelFromWifiDump("SoftApManager: ...\n  mReportedFrequency: 2437\n  mReportedBandwidth: 1"))
+        assertEquals(11, RootAccess.channelFromWifiDump("mSoftApInfo SoftApInfo{frequency=2462, bandwidth=2}"))
+        assertEquals(1, RootAccess.channelFromWifiDump("mApConfig.apChannel: 0\nmReportedFrequency: 2412"))
+        assertNull(RootAccess.channelFromWifiDump("mApConfig.apChannel: 0\nmApConfig.apBand: 0"))
+        assertEquals(3, RootAccess.channelFromWifiDump("mApConfig.apChannel: 3"))
+    }
+
     @Test fun appleTagIsDiPlaysElement() {
         // Element 221 (dd), 8 bytes, then DiPlay's payload 00a0400000020021.
         assertEquals("dd08" + "00a0400000020021", RootAccess.APPLE_TAG)

@@ -246,12 +246,44 @@ object RootAccess {
     internal fun channelFrom(status: String): Int? {
         Regex("""(?m)^channel=(\d+)""").find(status)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 0 }?.let { return it }
         val freq = Regex("""(?m)^freq=(\d+)""").find(status)?.groupValues?.get(1)?.toIntOrNull() ?: return null
-        return when (freq) {
-            2484 -> 14
-            in 2412..2472 -> (freq - 2407) / 5
-            in 5000..5900 -> (freq - 5000) / 5
-            else -> null
-        }
+        return channelOfFrequency(freq)
+    }
+
+    private fun channelOfFrequency(freq: Int): Int? = when (freq) {
+        2484 -> 14
+        in 2412..2472 -> (freq - 2407) / 5
+        in 5000..5900 -> (freq - 5000) / 5
+        else -> null
+    }
+
+    /**
+     * 2.6.9: the hotspot's channel from Android's own Wi-Fi report (`dumpsys wifi`), which the ADB shell
+     * user may read without root. Android 10 logs the frequency hostapd reported ("mReportedFrequency"),
+     * later versions a SoftApInfo; a configured channel counts only when it is not 0 (auto).
+     */
+    internal fun channelFromWifiDump(dump: String): Int? {
+        val frequency = listOf(
+            Regex("""mReportedFrequency\s*[:=]\s*(\d{4})"""),
+            Regex("""SoftApInfo\{[^}]*frequency\s*=\s*(\d{4})"""),
+            Regex("""(?i)soft ?ap[^\n]*frequency\s*[:=]\s*(\d{4})"""),
+        ).firstNotNullOfOrNull { it.find(dump)?.groupValues?.get(1)?.toIntOrNull() }
+        frequency?.let(::channelOfFrequency)?.let { return it }
+        return Regex("""apChannel\s*[:=]\s*(\d+)""").find(dump)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 0 }
+    }
+
+    /**
+     * The car hotspot's channel for the iPhone's Wi-Fi details, as fast as it answers: hostapd when adbd
+     * is root, else Android's Wi-Fi report through the ADB shell (no root needed). Null when neither works.
+     */
+    fun channelForIphone(context: Context): Int? {
+        val id = shell(context, "id") ?: return null
+        if (id.contains("uid=0")) shell(context, hostapd("status"))?.let(::channelFrom)?.let { return it }
+        val dump = shell(context, "dumpsys wifi 2>&1 | grep -i -E 'ReportedFrequency|SoftApInfo|apChannel|apBand|SoftApManager' | head -20")
+            ?: return null
+        val channel = channelFromWifiDump(dump)
+        AppLog.i("Root: hotspot channel from Android's Wi-Fi report: ${channel ?: "not found"} (" +
+            dump.lines().filter { it.isNotBlank() }.take(6).joinToString(" | ") { it.trim().take(120) } + ")")
+        return channel
     }
 
     /** Adds [APPLE_TAG] to the running hotspot's beacons. What hostapd answered, or null without root. */

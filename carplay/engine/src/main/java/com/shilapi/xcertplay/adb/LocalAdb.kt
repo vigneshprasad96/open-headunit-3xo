@@ -69,14 +69,26 @@ class LocalAdb(
 
     /** Same as [shell], pushing [stdin] to the command right after the stream opens; no EOF is implied. */
     @Synchronized
-    fun shell(command: String, readTimeoutMillis: Int, stdin: ByteArray?): String? {
+    fun shell(command: String, readTimeoutMillis: Int, stdin: ByteArray?): String? =
+        stream("shell:$command", readTimeoutMillis, stdin)
+
+    /**
+     * Open Headunit 3XO (2.6.8): any adbd service by name, as `adb` sends it ("root:" is `adb root`), and
+     * its reply text, or null if the link failed. adbd answers "root:" in words, then may restart itself.
+     */
+    @Synchronized
+    fun service(destination: String, readTimeoutMillis: Int = READ_TIMEOUT_MS): String? =
+        stream(destination, readTimeoutMillis, null)
+
+    @Synchronized
+    private fun stream(destination: String, readTimeoutMillis: Int, stdin: ByteArray?): String? {
         if (cancelled.get()) return null
         if (socket?.isClosed != false && connect(mayAsk = false) != Access.READY) return null
         return try {
             require(readTimeoutMillis in 1..MAX_COMMAND_TIMEOUT_MS)
             socket?.soTimeout = readTimeoutMillis
             val local = nextStreamId++
-            send(AdbPacket(AdbPacket.OPEN, local, 0, "shell:$command\u0000".toByteArray()))
+            send(AdbPacket(AdbPacket.OPEN, local, 0, "$destination\u0000".toByteArray()))
             var remote = 0
             var stdinSent = false
             var finished = false

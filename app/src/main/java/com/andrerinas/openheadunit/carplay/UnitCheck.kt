@@ -55,16 +55,9 @@ object UnitCheck {
         appendLine("===== settings about power, sleep, boot and ACC")
         for (table in listOf("system", "global", "secure")) appendLine(settings(context, table))
         appendLine()
-        appendLine("===== root through the unit's ADB (2.6.5): worked before = ${RootAccess.rootWorked(context)}, Apple tag on = ${RootAccess.appleTag(context)}")
-        if (RootAccess.rootWorked(context)) {
-            appendLine(runCatching {
-                RootAccess.root(context, "id; getenforce; pidof hostapd; tr '\\0' ' ' < /proc/$(pidof hostapd | cut -d' ' -f1)/cmdline; echo; " +
-                    "ls -la /data/vendor/wifi /data/vendor/wifi/hostapd /data/misc/wifi 2>&1 | head -40; " +
-                    "for f in $(ls /data/vendor/wifi/hostapd/*.conf /data/misc/wifi/*.conf 2>/dev/null); do echo \"-- \$f\"; " +
-                    "grep -v -i -E 'passphrase|psk|password|key' \$f; done 2>&1 | head -80")
-            }.getOrNull() ?: "root did not answer now")
-            appendLine("channel from hostapd: ${runCatching { RootAccess.readChannel(context) }.getOrNull()}")
-        }
+        appendLine("===== root through the unit's ADB: worked before = ${RootAccess.rootWorked(context)}, Apple tag on = ${RootAccess.appleTag(context)}")
+        // 2.6.8: only what answers at once (never restarts adbd or waits).
+        appendLine(runCatching { RootAccess.quickReport(context) }.getOrElse { "unreadable: $it" })
         appendLine()
         appendLine("===== TopWay / system packages")
         runCatching {

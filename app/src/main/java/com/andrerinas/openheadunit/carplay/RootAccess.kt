@@ -177,17 +177,34 @@ object RootAccess {
      */
     fun ensureAdbdRoot(context: Context, log: (String) -> Unit = {}): Boolean {
         if (shell(context, "id")?.contains("uid=0") == true) return true
-        log("asking adbd to run as root: " + sh("setprop service.adb.root 1; setprop ctl.restart adbd; echo root=\$(getprop service.adb.root)").trim())
-        // The ADB shell may set it where the app may not; the restart ends this shell, so no answer is expected.
+        // 2.6.8: first the way `adb root` asks, adbd's own "root:" service. It answers in words
+        // ("restarting adbd as root", "adbd cannot run as root in production builds", ...) and restarts.
+        val reply = runCatching {
+            LocalAdb(AdbKeys.load(context)).use { adb ->
+                if (adb.connect(mayAsk = false) == LocalAdb.Access.READY) adb.service("root:", SHELL_MS) else "no ADB"
+            }
+        }.getOrElse { "${it.javaClass.simpleName} ${it.message}" }
+        log("adb root answered: ${reply?.trim()?.ifEmpty { "(nothing)" } ?: "(link closed)"}")
+        if (waitForRoot(context, log)) return true
+        // Then the property by hand, from this app and from the ADB shell (SELinux is permissive).
+        log("setting service.adb.root by hand: " + sh("setprop service.adb.root 1; setprop ctl.restart adbd; echo root=\$(getprop service.adb.root) adbd=\$(getprop init.svc.adbd)").trim())
         runCatching { shell(context, "setprop service.adb.root 1; setprop ctl.restart adbd") }
-        repeat(10) {
+        if (waitForRoot(context, log)) return true
+        log("adbd still not root: service.adb.root=${getprop("service.adb.root")}, adbd=${getprop("init.svc.adbd")}, " +
+            "ro.debuggable=${getprop("ro.debuggable")}, shell says ${shell(context, "id; ls -l /system/bin/adbd /apex/com.android.adbd/bin/adbd 2>/dev/null")?.replace('\n', ' ')}")
+        return false
+    }
+
+    private fun waitForRoot(context: Context, log: (String) -> Unit): Boolean {
+        repeat(8) {
             Thread.sleep(1_000)
-            if (shell(context, "id")?.contains("uid=0") == true) {
+            val id = shell(context, "id")
+            if (id?.contains("uid=0") == true) {
                 log("adbd runs as root after ${it + 1} s")
                 return true
             }
+            if (it == 7) log("after 8 s the ADB shell is ${id?.trim() ?: "not reachable"}")
         }
-        log("adbd did not come back as root (service.adb.root=${getprop("service.adb.root")}, adbd=${getprop("init.svc.adbd")})")
         return false
     }
 
@@ -210,6 +227,19 @@ object RootAccess {
         if (shell(context, "id")?.contains("uid=0") != true) return null
         val out = shell(context, hostapd("status")) ?: return null
         return channelFrom(out)
+    }
+
+    /**
+     * For unit-check.txt: who the local adbd runs as and, when that is root already, the hotspot's status
+     * and files (no passwords). Never restarts adbd or waits.
+     */
+    fun quickReport(context: Context): String {
+        val id = shell(context, "id") ?: return "local ADB: not reachable or not allowed"
+        if (!id.contains("uid=0")) return "local ADB runs as: ${id.trim()} (not root now)"
+        val out = shell(context, "id; getenforce; " + hostapd("status") + "\necho conf=${'$'}CONF ctrl=${'$'}CTRL\n" +
+            "ls -la /data/vendor/wifi /data/vendor/wifi/hostapd /data/misc/wifi 2>&1 | head -40\n" +
+            "grep -v -i -E 'passphrase|psk|password|key' ${'$'}CONF 2>/dev/null | head -60")
+        return out ?: "root shell did not answer"
     }
 
     /** "channel=6" or "freq=2437" in `hostapd_cli status`; null when neither is there. */

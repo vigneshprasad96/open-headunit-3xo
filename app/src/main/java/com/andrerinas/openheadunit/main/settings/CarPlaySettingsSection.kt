@@ -498,7 +498,10 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
                     is com.andrerinas.openheadunit.carplay.RootAccess.Check.Root ->
                         app.getString(R.string.cp_root_ok, check.channel?.toString() ?: "?")
                     null -> app.getString(R.string.cp_root_no_adb) + " (" + result.exceptionOrNull()?.message + ")"
-                }
+                } + (check?.lines?.takeIf { it.isNotEmpty() }?.let {
+                    // 2.6.8: the steps themselves, so the driver can read them out without a log.
+                    "\n\n" + it.takeLast(8).joinToString("\n") { line -> "• " + line.take(160) }
+                } ?: "")
                 if (host != null && !host.isFinishing) {
                     val dialog = android.app.AlertDialog.Builder(host).setTitle(R.string.cp_root_check)
                         .setMessage(message).setPositiveButton(android.R.string.ok, null)

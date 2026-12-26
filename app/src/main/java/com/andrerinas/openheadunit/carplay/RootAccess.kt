@@ -90,8 +90,11 @@ object RootAccess {
             LocalAdb.Access.NOT_APPROVED -> return Check.NeedsApproval(lines)
             else -> return Check.NoAdb(lines)
         }
-        val id = shell(app, "su 0 id")
-        note("su 0 id: ${id?.trim()}")
+        // 2.6.7: the unit's su is not setuid ("su: setgid failed" in the 2.6.6 log), so it never becomes root.
+        // On this debuggable build adbd itself can run as root (what `adb root` does): service.adb.root=1.
+        val adbdRoot = ensureAdbdRoot(app) { note(it) }
+        val id = if (adbdRoot) shell(app, "id") else shell(app, "su 0 id")
+        note((if (adbdRoot) "adbd as root, id: " else "su 0 id: ") + id?.trim())
         if (id?.contains("uid=0") != true) {
             prefs(app).edit().putBoolean(KEY_ROOT_OK, false).apply()
             return Check.NoRoot(lines)
@@ -167,13 +170,45 @@ object RootAccess {
         }
     }.getOrNull()
 
-    /** [script] as root (`su 0 sh -c`); null when ADB or root is not there. */
+    /**
+     * Whether the unit's adbd runs as root, restarting it as root when it does not: service.adb.root=1
+     * (set from this app and from the ADB shell; SELinux is permissive) and an adbd restart. adbd keeps
+     * root until the unit restarts, so this runs again at every start. [log] gets each step.
+     */
+    fun ensureAdbdRoot(context: Context, log: (String) -> Unit = {}): Boolean {
+        if (shell(context, "id")?.contains("uid=0") == true) return true
+        log("asking adbd to run as root: " + sh("setprop service.adb.root 1; setprop ctl.restart adbd; echo root=\$(getprop service.adb.root)").trim())
+        // The ADB shell may set it where the app may not; the restart ends this shell, so no answer is expected.
+        runCatching { shell(context, "setprop service.adb.root 1; setprop ctl.restart adbd") }
+        repeat(10) {
+            Thread.sleep(1_000)
+            if (shell(context, "id")?.contains("uid=0") == true) {
+                log("adbd runs as root after ${it + 1} s")
+                return true
+            }
+        }
+        log("adbd did not come back as root (service.adb.root=${getprop("service.adb.root")}, adbd=${getprop("init.svc.adbd")})")
+        return false
+    }
+
+    /** [script] as root: straight through adbd when it runs as root, else `su 0 sh -c`; null without root. */
     fun root(context: Context, script: String): String? =
-        shell(context, "su 0 sh -c '" + script.replace("'", "'\\''") + "'")
+        if (ensureAdbdRoot(context)) shell(context, script)
+        else shell(context, "su 0 sh -c '" + script.replace("'", "'\\''") + "'")
 
     /** The running hotspot's channel from hostapd; null when unknown. */
     fun readChannel(context: Context): Int? {
         val out = root(context, hostapd("status")) ?: return null
+        return channelFrom(out)
+    }
+
+    /**
+     * [readChannel] for CarPlay's start: only when adbd already runs as root (set at the unit's start),
+     * never restarting it, so a connection is not held up. Null otherwise.
+     */
+    fun readChannelQuick(context: Context): Int? {
+        if (shell(context, "id")?.contains("uid=0") != true) return null
+        val out = shell(context, hostapd("status")) ?: return null
         return channelFrom(out)
     }
 

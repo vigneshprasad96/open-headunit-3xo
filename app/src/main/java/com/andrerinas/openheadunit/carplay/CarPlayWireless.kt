@@ -203,7 +203,7 @@ object CarPlayWireless {
         resetAutoMisses(app)
         // 2.6.5: with root (RootAccess), the hotspot's real channel for the iPhone's Wi-Fi details.
         com.shilapi.xcertplay.OpenHeadunitFlags.hotspotChannel =
-            { if (RootAccess.rootWorked(app)) RootAccess.readChannel(app) else null }
+            { if (RootAccess.rootWorked(app)) RootAccess.readChannelQuick(app) else null }
         switchOnHotspotAtStart(app)
         val filter = IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED)
         // Sent by the Bluetooth process, not this app: it must be able to reach the receiver.
@@ -236,6 +236,12 @@ object CarPlayWireless {
             AppLog.i("CarPlay timing: car hotspot at start: %s in %.1f s (%.1f s after the unit started)"
                 .format(result, (now - started) / 1000.0, now / 1000.0))
             // 2.6.5 experiment: the Apple device tag, which a hotspot restart drops, again at every start.
+            if (RootAccess.rootWorked(context)) {
+                // 2.6.7: adbd back to root after the restart, for the channel at CarPlay's start and the tag.
+                val rooted = RootAccess.ensureAdbdRoot(context) { AppLog.i("Root: $it") }
+                AppLog.i("CarPlay timing: root %s (%.1f s after the unit started)"
+                    .format(if (rooted) "ready" else "not available", SystemClock.elapsedRealtime() / 1000.0))
+            }
             if (RootAccess.appleTag(context) && RootAccess.rootWorked(context)) {
                 Thread.sleep(1_500) // hostapd's control socket comes up just after the hotspot
                 val answer = RootAccess.applyAppleTag(context)

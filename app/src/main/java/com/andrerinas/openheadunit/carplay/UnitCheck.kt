@@ -59,6 +59,11 @@ object UnitCheck {
         // 2.6.8: only what answers at once (never restarts adbd or waits).
         appendLine(runCatching { RootAccess.quickReport(context) }.getOrElse { "unreadable: $it" })
         appendLine()
+        appendLine("===== the unit's Wi-Fi log now (2.7.0, through the local ADB shell)")
+        appendLine(runCatching { RootAccess.shellCommand(context, "logcat -d -v time -b main,system 2>/dev/null | " +
+            "grep -E 'hostapd|AP-STA|IEEE 802.11|4-Way|EAPOL|WPA:|deauth|disassoc|SoftAp|Tethering' | " +
+            "grep -v -i -E 'passphrase|psk|password|preSharedKey|key=' | tail -200") }.getOrNull() ?: "not readable")
+        appendLine()
         appendLine("===== TopWay / system packages")
         runCatching {
             context.packageManager.getInstalledPackages(0).map { it.packageName }.sorted()

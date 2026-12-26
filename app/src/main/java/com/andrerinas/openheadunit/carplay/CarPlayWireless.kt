@@ -96,6 +96,7 @@ object CarPlayWireless {
      */
     fun onSessionStarted(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (OpenHeadunitBridge.sessionWireless()) WifiJoinLog.sessionStarted(context)
         if (!firstSessionLogged && appStartedAt > 0L) {
             // 2.6.4: one line per car start, so a drive log shows where the seconds went.
             firstSessionLogged = true

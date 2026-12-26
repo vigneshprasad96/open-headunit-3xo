@@ -153,6 +153,7 @@ object CarPlayLauncher {
         CarPlayWireless.applyRoute(context)
         CarPlaySettings.setNextStartWireless(context, true)
         AppLog.i("CarPlay: opening wireless CarPlay ($reason)")
+        WifiJoinLog.attemptStarted(context, reason)
         open(context, null)
         return true
     }

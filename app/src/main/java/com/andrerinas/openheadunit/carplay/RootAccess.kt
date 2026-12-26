@@ -208,6 +208,13 @@ object RootAccess {
         return false
     }
 
+    /** A command as the ADB shell user (2.7.0: the unit's Wi-Fi log); null without an approved local ADB. */
+    fun shellCommand(context: Context, command: String): String? = runCatching {
+        LocalAdb(AdbKeys.load(context)).use { adb ->
+            if (adb.connect(mayAsk = false) != LocalAdb.Access.READY) null else adb.shell(command, 20_000)
+        }
+    }.getOrNull()
+
     /** [script] as root: straight through adbd when it runs as root, else `su 0 sh -c`; null without root. */
     fun root(context: Context, script: String): String? =
         if (ensureAdbdRoot(context)) shell(context, script)

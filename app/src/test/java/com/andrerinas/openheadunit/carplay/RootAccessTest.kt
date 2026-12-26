@@ -20,11 +20,14 @@ import org.robolectric.annotation.ConscryptMode
 )
 @ConscryptMode(ConscryptMode.Mode.OFF)
 class RootAccessTest {
-    @Test fun withUsbDebuggingOffItAsksForItAndTouchesNothing() {
+    @Test fun withUsbDebuggingOffAndNoShellItAsksForItAndSavesNothing() {
+        // On the test machine there is no /system/bin/sh, so the flags cannot be set: nothing may be
+        // saved as the value to restore, and the driver is sent to Developer options instead.
         val context = RuntimeEnvironment.getApplication()
         Settings.Global.putInt(context.contentResolver, Settings.Global.ADB_ENABLED, 0)
         assertTrue(RootAccess.check(context) is RootAccess.Check.NeedsUsbDebugging)
         assertEquals(false, RootAccess.rootWorked(context))
+        assertEquals(false, RootAccess.debuggingFlagsSet(context))
     }
 
     @Test fun channelFromHostapdStatus() {

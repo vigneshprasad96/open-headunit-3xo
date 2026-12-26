@@ -207,6 +207,21 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
             value = c.getString(if (rooted) R.string.cp_root_check_ok else R.string.cp_root_check_desc),
             onClick = { rootCheck() },
         ))
+        // 2.6.6: only after this app switched the unit's debugging on itself.
+        if (com.andrerinas.openheadunit.carplay.RootAccess.debuggingFlagsSet(c)) items.add(SettingItem.SettingEntry(
+            stableId = "cpRootUndo",
+            nameResId = R.string.cp_root_undo,
+            value = c.getString(R.string.cp_root_undo_desc),
+            onClick = {
+                Thread({
+                    val out = com.andrerinas.openheadunit.carplay.RootAccess.switchOffDebuggingFlags(c)
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        refresh()
+                        ToastUtils.showToast(c, c.getString(R.string.cp_root_undo_done) + " " + out.trim(), Toast.LENGTH_LONG, force = true)
+                    }
+                }, "oh-root-undo").start()
+            },
+        ))
         items.add(toggle("cpAppleTag", R.string.cp_apple_tag, R.string.cp_apple_tag_desc,
             com.andrerinas.openheadunit.carplay.RootAccess.appleTag(c)) { on ->
             com.andrerinas.openheadunit.carplay.RootAccess.setAppleTag(c, on)
@@ -255,7 +270,7 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
             "cpNoIdentity", "cpwWireless",
             "cpNightMode", "cpSize",
             "cpNavVolume", "cpMicBoost", "cpMicChannel", "cpEchoSuppression", "cpWheelTracks",
-            "cpCopyLogs", "cpRootCheck", "cpAppleTag", "cpConsole",
+            "cpCopyLogs", "cpRootCheck", "cpRootUndo", "cpAppleTag", "cpConsole",
         )
     }
 
@@ -476,6 +491,7 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
                 val check = result.getOrNull()
                 val message = when (check) {
                     is com.andrerinas.openheadunit.carplay.RootAccess.Check.NeedsUsbDebugging -> app.getString(R.string.cp_root_needs_debugging)
+                    is com.andrerinas.openheadunit.carplay.RootAccess.Check.RestartNeeded -> app.getString(R.string.cp_root_restart_needed)
                     is com.andrerinas.openheadunit.carplay.RootAccess.Check.NeedsApproval -> app.getString(R.string.cp_root_needs_approval)
                     is com.andrerinas.openheadunit.carplay.RootAccess.Check.NoAdb -> app.getString(R.string.cp_root_no_adb)
                     is com.andrerinas.openheadunit.carplay.RootAccess.Check.NoRoot -> app.getString(R.string.cp_root_no_root)

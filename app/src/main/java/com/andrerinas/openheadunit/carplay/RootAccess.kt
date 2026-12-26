@@ -25,6 +25,7 @@ object RootAccess {
     private const val PREFS = "oh_root"
     private const val KEY_ROOT_OK = "root_ok"
     private const val KEY_APPLE_TAG = "apple_tag"
+    private const val KEY_USB_CONFIG_BEFORE = "usb_config_before"
     private const val SHELL_MS = 8_000
 
     /**
@@ -53,6 +54,8 @@ object RootAccess {
 
     sealed class Check(val lines: List<String>) {
         class NeedsUsbDebugging(lines: List<String>) : Check(lines)
+        /** 2.6.6: debugging was switched on through the system flags; it takes effect at the next start. */
+        class RestartNeeded(lines: List<String>) : Check(lines)
         class NeedsApproval(lines: List<String>) : Check(lines)
         class NoAdb(lines: List<String>) : Check(lines)
         class NoRoot(lines: List<String>) : Check(lines)
@@ -69,7 +72,15 @@ object RootAccess {
         fun note(line: String) { lines.add(line); AppLog.i("Root: $line") }
         val debugging = Settings.Global.getInt(app.contentResolver, Settings.Global.ADB_ENABLED, 0)
         note("USB debugging is ${if (debugging == 1) "on" else "off"}")
-        if (debugging != 1) return Check.NeedsUsbDebugging(lines)
+        if (debugging != 1) {
+            // 2.6.6: Developer options is password-locked on this unit. Android 10 turns USB debugging on at
+            // boot when persist.sys.usb.config names adb (AdbService.initAdbState), and with SELinux permissive
+            // this app may set that flag itself, plus the network port adbd listens on.
+            val result = switchOnDebuggingFlags(app)
+            note("debugging flags: " + result.replace('\n', ' ').trim())
+            return if (Regex("usb=[^ ]*adb").containsMatchIn(result) && result.contains("port=5555"))
+                Check.RestartNeeded(lines) else Check.NeedsUsbDebugging(lines)
+        }
         note("opening ADB on 127.0.0.1:5555: " + openAdb().replace('\n', ' ').trim())
         val access = runCatching { LocalAdb(AdbKeys.load(app)).use { it.connect(mayAsk = true) } }
             .getOrElse { note("ADB failed: ${it.javaClass.simpleName} ${it.message}"); LocalAdb.Access.UNREACHABLE }
@@ -93,6 +104,48 @@ object RootAccess {
         val channel = readChannel(app)
         note("hotspot channel: ${channel ?: "unknown"}")
         return Check.Root(lines, channel)
+    }
+
+    /**
+     * Sets persist.sys.usb.config to the current value plus adb, and persist.adb.tcp.port to 5555, keeping
+     * the value before for [switchOffDebuggingFlags]. Both survive a restart; what getprop says after.
+     */
+    private fun switchOnDebuggingFlags(context: Context): String {
+        val before = getprop("persist.sys.usb.config")
+        // Nothing is changed (or saved to restore) when the shell or getprop does not answer.
+        if (before.startsWith("could not run") || before.contains(' ')) return "getprop failed: $before"
+        if (!prefs(context).contains(KEY_USB_CONFIG_BEFORE)) prefs(context).edit().putString(KEY_USB_CONFIG_BEFORE, before).apply()
+        val wanted = when {
+            before.contains("adb") -> before
+            before.isBlank() || before == "none" -> "mtp,adb"
+            else -> "$before,adb"
+        }
+        return sh("setprop persist.sys.usb.config $wanted; setprop persist.adb.tcp.port 5555; " +
+            "setprop service.adb.tcp.port 5555; sleep 1; " +
+            "echo usb=\$(getprop persist.sys.usb.config) port=\$(getprop persist.adb.tcp.port) adbd=\$(getprop init.svc.adbd)")
+    }
+
+    /** Undoes [switchOnDebuggingFlags]: the USB setting as it was, no network port. Applies fully at the next start. */
+    fun switchOffDebuggingFlags(context: Context): String {
+        val before = prefs(context).getString(KEY_USB_CONFIG_BEFORE, null) ?: "none"
+        val out = sh("setprop persist.sys.usb.config ${before.ifBlank { "none" }}; setprop persist.adb.tcp.port ''; " +
+            "setprop service.adb.tcp.port ''; " +
+            "echo usb=\$(getprop persist.sys.usb.config) port=\$(getprop persist.adb.tcp.port)")
+        prefs(context).edit().remove(KEY_USB_CONFIG_BEFORE).putBoolean(KEY_ROOT_OK, false).putBoolean(KEY_APPLE_TAG, false).apply()
+        AppLog.i("Root: debugging switched off again: ${out.trim()}")
+        return out
+    }
+
+    /** Whether this app switched debugging on (and can switch it off again). */
+    fun debuggingFlagsSet(context: Context): Boolean = prefs(context).contains(KEY_USB_CONFIG_BEFORE)
+
+    private fun getprop(name: String): String = sh("getprop $name").trim()
+
+    private fun sh(command: String): String {
+        val sink = ByteArrayOutputStream()
+        runCatching { ConsoleShell.run(listOf("/system/bin/sh", "-c", command), 8, sink) }
+            .onFailure { return "could not run: ${it.message}" }
+        return sink.toString().lines().filterNot { it.startsWith("[exit") || it.startsWith("[stopped") }.joinToString("\n")
     }
 
     /** adbd on TCP 5555, started from this app; works while SELinux is permissive. What getprop says after. */

@@ -2423,7 +2423,11 @@ private class AudioRenderer(
             )
         }
         track = built
-        com.shilapi.xcertplay.OpenHeadunitFlags.onAudioTrackBuilt?.let { hook -> runCatching { hook(built) } }
+        val hostMixesPrompt = mappedChannel == AudioChannel.NAVIGATION &&
+            runCatching { com.shilapi.xcertplay.OpenHeadunitFlags.onPromptTrackBuilt?.invoke(built) }.getOrNull() == true
+        if (!hostMixesPrompt) {
+            com.shilapi.xcertplay.OpenHeadunitFlags.onAudioTrackBuilt?.let { hook -> runCatching { hook(built) } }
+        }
         if (mappedChannel == AudioChannel.PHONE) {
             val listener = AudioRouting.OnRoutingChangedListener { routing -> checkCallRoute(routing.routedDevice) }
             if (runCatching { built.addOnRoutingChangedListener(listener, Handler(Looper.getMainLooper())) }.isSuccess) {

@@ -29,7 +29,7 @@ class CarPlaySettingsEssentialsTest {
         assertEquals(listOf(
             "cpConnection", "cpwWireless",
             "cpPicture", "cpNightMode", "cpSize",
-            "cpSound", "cpNavVolume", "cpMicBoost", "cpMicChannel", "cpWheelTracks", "cpEchoSuppression",
+            "cpSound", "cpNavVolume", "cpMicBoost", "cpMicChannel", "cpWheelTracks", "cpEchoSuppression", "cpFm",
             "cpTrouble", "cpCopyLogs", "cpRootCheck", "cpAppleTag", "cpConsole",
             "cpShowAll",
         ), ids)

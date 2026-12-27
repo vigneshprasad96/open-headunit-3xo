@@ -87,6 +87,7 @@ import com.shilapi.xcertplay.transport.Iap2WiredCarPlayEndpoint
 import com.shilapi.xcertplay.transport.Iap2WiredControlClient
 import com.shilapi.xcertplay.transport.Iap2WiredControlTerminal
 import com.shilapi.xcertplay.transport.Iap2WirelessCarPlayEndpoint
+import com.shilapi.xcertplay.transport.HotspotNeighbors
 import com.shilapi.xcertplay.transport.Iap2WirelessControlClient
 import com.shilapi.xcertplay.transport.Iap2WirelessControlTerminal
 import com.shilapi.xcertplay.transport.Iap2WirelessIdentification
@@ -1960,6 +1961,7 @@ class CarPlayController(
                 endpoint = endpoint,
                 timeoutMillis = controlLoopTimeoutMillis(),
                 keepAliveAfterDeadline = { keepBluetoothControlAlive(generation) },
+                alreadyJoined = { hotspotInfo.interfaceName?.let(HotspotNeighbors::phoneJoined) == true },
                 beforeStartSession = { startedHotspot?.validateReady() },
                 onStartSessionSent = {
                     wirelessAirPlayHandshake.noteStartSession(generation)
@@ -2096,6 +2098,8 @@ class CarPlayController(
                         onReady = {
                             onWirelessTunnelReady(generation)
                         },
+                        // This tunnel runs over the hotspot itself, so the iPhone is on it.
+                        alreadyJoined = { true },
                         onIncoming = ::onRouteFrame,
                         onProgress = { message -> debugLog("iAP tunnel $message") },
                     )

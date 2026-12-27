@@ -49,6 +49,12 @@ object TopwayAudioNavi {
         }
     }
 
+    /** Turns TopWay's navigation flag on, so the unit mixes [track] over the radio; false when it cannot. */
+    fun mixOverRadio(track: AudioTrack): Boolean {
+        val f = lookUp() ?: return false
+        return runCatching { f.setBoolean(track, true); f.getBoolean(track) }.getOrDefault(false)
+    }
+
     private fun lookUp(): java.lang.reflect.Field? {
         if (looked) return field
         synchronized(this) {

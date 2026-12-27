@@ -204,6 +204,7 @@ class TopwayRadio private constructor(context: Context) {
      * (`write(0x9E11, 0xC0, 129)`), what `com.tw.radio` does when it closes.
      */
     fun stop() {
+        com.andrerinas.openheadunit.carplay.FmWithCarPlay.onRadioStopped()
         write(MSG_UI, 129)
         write(MSG_AUDIO_SOURCE, 0xC0, 129)
         sourceChannel?.write(MSG_SOURCE, 255)

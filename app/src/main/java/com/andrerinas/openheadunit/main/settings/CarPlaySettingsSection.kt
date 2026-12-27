@@ -140,6 +140,11 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
         items.add(choice("cpEchoSuppression", R.string.cp_echo_suppression, suppressionLabels,
             session.echoSuppressions.indexOf(session.echoSuppression(c))) { session.setEchoSuppression(c, session.echoSuppressions[it]) })
 
+        items.add(toggle("cpFm", R.string.cp_fm, R.string.cp_fm_desc,
+            com.andrerinas.openheadunit.carplay.FmWithCarPlay.enabled(c)) { on ->
+            com.andrerinas.openheadunit.carplay.FmWithCarPlay.setEnabled(c, on)
+        })
+
         val buffers = CarPlaySettings.musicBuffers
         items.add(choice("cpMusicBuffer", R.string.cp_music_buffer,
             buffers.map { c.getString(R.string.cp_music_buffer_value, it) }, buffers.indexOf(CarPlaySettings.musicBuffer(c)),
@@ -269,7 +274,7 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
         val ESSENTIAL_IDS = setOf(
             "cpNoIdentity", "cpwWireless",
             "cpNightMode", "cpSize",
-            "cpNavVolume", "cpMicBoost", "cpMicChannel", "cpEchoSuppression", "cpWheelTracks",
+            "cpNavVolume", "cpMicBoost", "cpMicChannel", "cpEchoSuppression", "cpWheelTracks", "cpFm",
             "cpCopyLogs", "cpRootCheck", "cpRootUndo", "cpAppleTag", "cpConsole",
         )
     }

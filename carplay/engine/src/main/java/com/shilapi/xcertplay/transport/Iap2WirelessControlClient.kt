@@ -33,6 +33,8 @@ class Iap2WirelessControlClient(
         // Evaluated only in the authenticated control loop when its original deadline expires.
         // The caller must prove that the current CarPlay session is usable before keeping it alive.
         keepAliveAfterDeadline: () -> Boolean = { false },
+        // Open Headunit: the iPhone is already on the hotspot, so its own saved details work.
+        alreadyJoined: () -> Boolean = { false },
         onProgress: (String) -> Unit = {},
     ): Iap2WirelessControlResult {
         require(identification.wireless != null) {
@@ -76,8 +78,15 @@ class Iap2WirelessControlClient(
         var wirelessCarPlayAvailableSeen = false
         val location = Iap2LocationReporter(locationProvider, onProgress)
         val vehicleStatus = Iap2VehicleStatusReporter(vehicleStatusProvider, onProgress)
+        val wifiGate = WiFiDetailsGate(alreadyJoined)
         try {
             while (true) {
+                if (wifiGate.takeDue()) {
+                    sendControl(accessoryWiFiConfiguration(endpoint))
+                    wifiConfigurationsSent++
+                    onProgress("iap2 tx=0x5703 accessory-wifi-configuration")
+                    onProgress("iap2 0x5703 was held back, but CarPlay did not start; sent now")
+                }
                 val remaining = deadline.remainingMillis(keepAliveAfterDeadline)
                 if (remaining == 0L) {
                     return Iap2WirelessControlResult(
@@ -93,7 +102,7 @@ class Iap2WirelessControlClient(
                 }
                 location.tick(::sendControl)
                 vehicleStatus.tick(::sendControl)
-                val pollTimeout = vehicleStatus.pollTimeout(location.pollTimeout(remaining))
+                val pollTimeout = wifiGate.pollTimeout(vehicleStatus.pollTimeout(location.pollTimeout(remaining)))
                 val incoming = session.recv(pollTimeout)
                 if (incoming == null) {
                     if (session.isClosed) {
@@ -141,6 +150,8 @@ class Iap2WirelessControlClient(
                             onProgress(
                                 "iap2 0x5703 ignored: maximum Wi-Fi configuration sends reached",
                             )
+                        } else if (wifiGate.holdBack(carPlayStartSessionsSent > 0)) {
+                            onProgress("iap2 0x5703 held back: a phone is already on the hotspot")
                         } else {
                             sendControl(accessoryWiFiConfiguration(endpoint))
                             stage = later(
@@ -171,6 +182,7 @@ class Iap2WirelessControlClient(
                             sendStartSession(endpoint, ::sendControl, onStartSessionSent)
                             stage = later(stage, Iap2WirelessControlStage.CARPLAY_START_SENT)
                             carPlayStartSessionsSent++
+                            wifiGate.startSessionSent()
                             onProgress("iap2 tx=0x4301 carplay-start-session")
                         }
                     }
@@ -194,6 +206,8 @@ class Iap2WirelessControlClient(
                                 "iap2 post-transport 0x5703 ignored: " +
                                     "maximum Wi-Fi configuration sends reached",
                             )
+                        } else if (wifiGate.holdBack(carPlayStartSessionsSent > 0)) {
+                            onProgress("iap2 0x5703 held back: a phone is already on the hotspot")
                         } else {
                             sendControl(accessoryWiFiConfiguration(endpoint))
                             stage = later(

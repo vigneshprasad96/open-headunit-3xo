@@ -116,9 +116,11 @@ object CarPlayTopwayKeys {
                 val module = App.provide(ctx).topwayCallBridge.moduleConnected
                 val mode = if (id == KEY_PLAY_PAUSE) CarPlaySession.WHEEL_TRACKS_AUTO else CarPlaySession.wheelTrackKeys(ctx)
                 val leave = when (mode) {
+                    // 2.7.2: next/previous stay with the radio while FM plays; play starts CarPlay's music.
                     CarPlaySession.WHEEL_TRACKS_CAR -> true
-                    CarPlaySession.WHEEL_TRACKS_CARPLAY -> false
-                    else -> source == SOURCE_BLUETOOTH && module
+                    CarPlaySession.WHEEL_TRACKS_CARPLAY -> source == FmCarPlayPolicy.SOURCE_RADIO
+                    else -> (id != KEY_PLAY_PAUSE && source == FmCarPlayPolicy.SOURCE_RADIO) ||
+                        source == SOURCE_BLUETOOTH && module
                 }
                 val facts = "(unit source=${source ?: "unreadable"} moduleLink=$module mode=$mode arg1=$arg1 arg2=$arg2)"
                 if (leave) {

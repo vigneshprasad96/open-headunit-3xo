@@ -238,7 +238,9 @@ object CarPlaySession {
         com.shilapi.xcertplay.OpenHeadunitFlags.onAudioTrackBuilt = { track ->
             com.andrerinas.openheadunit.connection.carkey.topway.TopwayAudioNavi.clear(track)
         }
+        com.shilapi.xcertplay.OpenHeadunitFlags.onPromptTrackBuilt = { track -> FmWithCarPlay.keepPromptOverRadio(track) }
         OpenHeadunitBridge.onSessionChanged = { running ->
+            FmWithCarPlay.onSessionChanged(app, running)
             when {
                 !running -> {
                     if (_active.value) {

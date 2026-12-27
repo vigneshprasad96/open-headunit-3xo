@@ -74,6 +74,12 @@ object OpenHeadunitFlags {
     @Volatile var onAudioTrackBuilt: ((android.media.AudioTrack) -> Unit)? = null
 
     /**
+     * The same for a spoken direction or alert, asked first: true when the host has set the track up
+     * itself (mixed over the car's radio), and [onAudioTrackBuilt] is then skipped. Audio thread.
+     */
+    @Volatile var onPromptTrackBuilt: ((android.media.AudioTrack) -> Boolean)? = null
+
+    /**
      * Gain on CarPlay's microphone after the echo canceller, in dB (0 = none). The 3XO's microphone
      * peaked at -13..-28 dBFS on calls and the far end found the driver's voice feeble; neither the
      * platform nor the canceller adds gain on the plain MIC source. Soft-limited near full scale.

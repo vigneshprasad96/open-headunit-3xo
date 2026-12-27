@@ -85,6 +85,9 @@ object OpenHeadunitBridge {
     /** The iPhone reports a call (ringing, dialling or active) over CarPlay. */
     fun inCall(): Boolean = BydNavigationOutputs.carPlayCall() != null
 
+    /** A call or Siri holds CarPlay's sound or microphone, including its silent gaps. */
+    fun priorityVoice(): Boolean = CarPlayBackgroundSession.snapshot()?.sink?.hasPriorityVoiceAudio() == true
+
     fun answerCall(): Boolean = controller()?.answerCall() == true
 
     fun endCall(): Boolean = controller()?.endCall() == true

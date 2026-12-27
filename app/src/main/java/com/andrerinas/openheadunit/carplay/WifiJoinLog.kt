@@ -32,7 +32,7 @@ object WifiJoinLog {
             val out = runCatching {
                 RootAccess.shellCommand(context,
                     "logcat -d -v time -b main,system 2>/dev/null | grep -E '$FILTER' | " +
-                        "grep -v -i -E 'passphrase|psk|password|preSharedKey|key=' | tail -120")
+                        "grep -v -i -E 'OPENHU|passphrase|psk=|password|preSharedKey|key=' | tail -120")
             }.getOrNull()
             if (out == null) {
                 AppLog.i("WifiJoinLog: $why: the unit's Wi-Fi log is not readable (local ADB not allowed?)")

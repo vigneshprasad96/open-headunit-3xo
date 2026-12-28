@@ -15,6 +15,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 /**
@@ -26,15 +27,22 @@ import java.util.zip.ZipOutputStream
  * the usual head-unit mount points), the app's folder on that volume, and when no USB is writable,
  * Download/OpenHeadunit on the unit, which every file manager shows. The zip's info.txt lists each place
  * tried and why it failed.
+ *
+ * 2.7.3: two zips came back cut short. The zip is now written as "<name>.part", read back in full, and only
+ * then gets its real name, so a file named .zip on the pendrive is a whole one.
  */
 object LogExport {
 
     data class Result(val where: String, val onUsb: Boolean, val bytes: Long)
 
+    private val UNIT_APPS = listOf("com.tw.core", "com.tw.coreservice", "com.tw.radio")
+    private const val MAX_APP_BYTES = 30L * 1024 * 1024
+    internal const val LAST_ENTRY = "info.txt"
     private val MOUNT_ROOTS = listOf("/storage", "/mnt/media_rw", "/mnt", "/mnt/usb_storage", "/storage/usb")
     private val NOT_USB = setOf("emulated", "self", "sdcard", "sdcard0", "sdcard1", "runtime", "secure", "asec",
         "obb", "user", "appfuse", "expand", "pass_through", "media_rw", "vendor", "product", "installer", "data_mirror")
 
+    @Synchronized
     fun export(context: Context): Result {
         val app = context.applicationContext
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
@@ -44,25 +52,48 @@ object LogExport {
         val unitCheck = lazy { runCatching { UnitCheck.report(app) }.getOrElse { "unit check failed: $it" } }
         for (dir in usbCandidates(app, tried)) {
             val target = File(dir, name)
+            val part = File(dir, "$name.part")
             val ok = runCatching {
                 dir.mkdirs()
-                java.io.FileOutputStream(target).use { out ->
+                java.io.FileOutputStream(part).use { out ->
                     writeZip(app, NonClosing(out), stamp, tried, unitCheck)
                     out.flush()
                     // A USB drive caches writes: without this the file was 0 bytes once unplugged (2.5.7).
                     out.fd.sync()
                 }
+                checkZip(part)
+                check(part.renameTo(target)) { "could not rename ${part.name}" }
+                // The new name is cached too.
+                runCatching { Runtime.getRuntime().exec("sync").waitFor() }
                 target.length() > 0
             }.getOrElse { tried.add("${dir.path}: ${it.javaClass.simpleName} ${it.message}"); false }
             if (ok) {
                 AppLog.i("LogExport: ${target.length()} bytes to ${target.path}")
                 return Result(target.path, true, target.length())
             }
-            runCatching { target.delete() }
+            runCatching { part.delete() }
         }
         val saved = saveToDownloads(app, name) { out -> writeZip(app, out, stamp, tried, unitCheck) }
         AppLog.i("LogExport: no writable USB (${tried.size} tried); saved to $saved")
         return Result(saved, false, -1)
+    }
+
+    /** Reads every entry back; a cut or damaged zip throws. */
+    internal fun checkZip(file: File) {
+        ZipFile(file).use { zip ->
+            var last = ""
+            val buffer = ByteArray(64 * 1024)
+            zip.entries().asSequence().forEach { entry ->
+                // ZipFile itself does not compare the contents with their checksum.
+                val crc = java.util.zip.CRC32()
+                zip.getInputStream(entry).use { input ->
+                    while (true) { val n = input.read(buffer); if (n < 0) break; crc.update(buffer, 0, n) }
+                }
+                check(crc.value == entry.crc) { "${entry.name} is damaged in the copy" }
+                last = entry.name
+            }
+            check(last == LAST_ENTRY) { "the zip ends at $last" }
+        }
     }
 
     /** Folders on removable volumes, most likely first; each reason a place was skipped goes into [tried]. */
@@ -108,11 +139,15 @@ object LogExport {
 
     private fun writeZip(context: Context, out: OutputStream, stamp: String, tried: List<String>, unitCheck: Lazy<String>) {
         ZipOutputStream(out.buffered()).use { zip ->
+            val problems = ArrayList<String>()
             fun addDir(dir: File, prefix: String) {
                 dir.walkTopDown().filter { it.isFile }.forEach { file ->
-                    runCatching {
+                    // A log that cannot be read is named in info.txt; a pendrive that cannot be written stops the copy.
+                    val input = runCatching { file.inputStream() }
+                        .getOrElse { problems.add("${file.path}: ${it.message}"); return@forEach }
+                    input.use {
                         zip.putNextEntry(ZipEntry(prefix + "/" + file.relativeTo(dir).path))
-                        file.inputStream().use { it.copyTo(zip) }
+                        it.copyTo(zip)
                         zip.closeEntry()
                     }
                 }
@@ -121,16 +156,25 @@ object LogExport {
             addDir(DriveLog.root(context), "drive-logs")
             addDir(File(base, "crashes"), "crashes")
             addDir(File(context.applicationInfo.dataDir, "shared_prefs"), "settings")
+            // 2.7.3: TopWay's own apps that switch sound off and on, to find their mute command on a computer.
+            UNIT_APPS.forEach { name ->
+                val home = runCatching { File(context.packageManager.getApplicationInfo(name, 0).sourceDir).parentFile }.getOrNull()
+                if (home == null || home.path.count { it == '/' } < 3) problems.add("$name: not found")
+                else if (home.walkTopDown().filter { it.isFile }.sumOf { it.length() } > MAX_APP_BYTES) problems.add("$name: too big")
+                else addDir(home, "unit-apps/$name")
+            }
             // 2.6.4: the unit's own read-only check (root, boot, Wi-Fi), as the laptop console would not connect in the car.
             zip.putNextEntry(ZipEntry("unit-check.txt"))
             zip.write(unitCheck.value.toByteArray())
             zip.closeEntry()
-            zip.putNextEntry(ZipEntry("info.txt"))
+            zip.putNextEntry(ZipEntry(LAST_ENTRY))
             zip.write(buildString {
                 appendLine("Open Headunit ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ${BuildConfig.GIT_SHA}")
                 appendLine("exported $stamp; Android ${Build.VERSION.RELEASE}; ${Build.MANUFACTURER} ${Build.MODEL}")
                 appendLine("places tried before this one:")
                 tried.forEach { appendLine("  $it") }
+                appendLine("files that could not be read: ${problems.size}")
+                problems.forEach { appendLine("  $it") }
             }.toByteArray())
             zip.closeEntry()
         }

@@ -62,7 +62,7 @@ object UnitCheck {
         appendLine("===== the unit's Wi-Fi log now (2.7.0, through the local ADB shell)")
         appendLine(runCatching { RootAccess.shellCommand(context, "logcat -d -v time -b main,system 2>/dev/null | " +
             "grep -E 'hostapd|AP-STA|IEEE 802.11|4-Way|EAPOL|WPA:|deauth|disassoc|SoftAp|Tethering' | " +
-            "grep -v -i -E 'OPENHU|passphrase|psk=|password|preSharedKey|key=' | tail -200") }.getOrNull() ?: "not readable")
+            "grep -v -i -E 'OPENHU|xcertplay|diplay|passphrase|psk=|password|preSharedKey|key=' | tail -400") }.getOrNull() ?: "not readable")
         appendLine()
         appendLine("===== TopWay / system packages")
         runCatching {

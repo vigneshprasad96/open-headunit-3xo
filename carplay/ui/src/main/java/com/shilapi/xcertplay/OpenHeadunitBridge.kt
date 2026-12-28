@@ -58,6 +58,25 @@ object OpenHeadunitBridge {
      */
     @Volatile var paintWaitingScreen: ((panel: View, icon: ImageView, title: TextView, lines: List<TextView>, buttons: List<TextView>) -> Unit)? = null
 
+    /** What the connecting screen can ask for. */
+    interface WaitingActions {
+        fun retry()
+        fun resetWifi()
+    }
+
+    /** DiPlay's own words for what is happening ([stage]) and what to do ([help]). */
+    data class WaitingInfo(val stage: String, val help: String?, val wireless: Boolean, val canReset: Boolean)
+
+    /** The host's connecting screen; called on the main thread. */
+    interface WaitingScreen {
+        val view: View
+        fun status(status: com.shilapi.xcertplay.orchestration.CarPlayStatus)
+        fun info(info: WaitingInfo)
+    }
+
+    /** Builds the host's connecting screen, in place of DiPlay's; null (or returning null) keeps DiPlay's. */
+    @Volatile var waitingScreen: ((Activity, WaitingActions) -> WaitingScreen?)? = null
+
     private fun controller() = CarPlayBackgroundSession.snapshot()?.controller
 
     /** A CarPlay session is running (the iPhone is projecting), whether or not its screen shows. */

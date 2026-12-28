@@ -20,6 +20,10 @@ import java.util.Locale
  * not only this process, and the crash buffer too. A native crash's backtrace is written by the
  * crash_dump helper, which runs as this app but under another pid. More starts are kept, since each
  * crash is one more start. A Java crash is also written on its own to files/crashes/ ([installCrashFile]).
+ *
+ * 2.7.3: half the long drives had lost their first hour, connection attempts included, to that rotation.
+ * Two more files now sit beside app.log: start.log, the start's first [START_LINES] lines, never
+ * overwritten; and events.log, only the lines matching [EVENTS], for the whole drive.
  */
 object DriveLog {
     private const val DIR = "drive-logs"
@@ -29,8 +33,15 @@ object DriveLog {
     private const val CRASH_DIR = "crashes"
     private const val KEEP_CRASHES = 30
     private const val PID_FILE = "logcat.pid"
+    private const val BUFFERS = "main,system,crash"
+    internal const val START_LINES = 40_000
+
+    /** Connection stages, Wi-Fi details and joins, FM, the radio, sound source, crashes. */
+    internal const val EVENTS = "CONNECTION_DIAGNOSTIC|WifiJoinLog|0x570[23]|0x4301|0x4e0e|StartSession|" +
+        "Connecting screen|FM with CarPlay|TopwayRadio|DriveLog|LogExport|[Hh]otspot|[Rr]etry|FATAL EXCEPTION|Fatal signal"
 
     @Volatile private var process: java.lang.Process? = null
+    private val extra = ArrayList<java.lang.Process>()
 
     fun root(context: Context): File = File(context.getExternalFilesDir(null) ?: context.filesDir, DIR)
 
@@ -43,16 +54,28 @@ object DriveLog {
         val dir = File(root, SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())).apply { mkdirs() }
         try {
             val p = ProcessBuilder(
-                "logcat", "-v", "threadtime", "-b", "main,system,crash",
+                "logcat", "-v", "threadtime", "-b", BUFFERS,
                 "-f", File(dir, "app.log").absolutePath, "-r", ROTATE_KB.toString(), "-n", FILES.toString(),
             ).redirectErrorStream(true).start()
             process = p
-            pidOf(p)?.let { File(root, PID_FILE).writeText(it.toString()) }
+            // Each on its own: a unit whose logcat lacks an option still keeps app.log.
+            extraCommands(dir).forEach { command ->
+                runCatching { extra.add(ProcessBuilder(command).redirectErrorStream(true).start()) }
+                    .onFailure { AppLog.w("DriveLog: ${command.last()}: ${it.message}") }
+            }
+            File(root, PID_FILE).writeText((listOf(p) + extra).mapNotNull(::pidOf).joinToString("\n"))
             AppLog.i("DriveLog: saving this start's log to ${dir.absolutePath}")
         } catch (e: Exception) {
             AppLog.w("DriveLog: could not start logcat: ${e.message}")
         }
     }
+
+    internal fun extraCommands(dir: File): List<List<String>> = listOf(
+        listOf("logcat", "-v", "threadtime", "-b", BUFFERS, "-m", START_LINES.toString(),
+            "-f", File(dir, "start.log").absolutePath),
+        listOf("logcat", "-v", "threadtime", "-b", BUFFERS, "-e", EVENTS, "-r", "2048", "-n", "2",
+            "-f", File(dir, "events.log").absolutePath),
+    )
 
     /**
      * Writes each uncaught Java exception, with its thread and time, to files/crashes/<time>.txt before
@@ -76,10 +99,12 @@ object DriveLog {
     }
 
     private fun stopPrevious(root: File) {
-        val pid = runCatching { File(root, PID_FILE).readText().trim().toInt() }.getOrNull() ?: return
-        // Only a logcat this app started: its command line says so.
-        val cmd = runCatching { File("/proc/$pid/cmdline").readText() }.getOrDefault("")
-        if (cmd.startsWith("logcat") && cmd.contains(DIR)) runCatching { Process.killProcess(pid) }
+        val pids = runCatching { File(root, PID_FILE).readLines().mapNotNull { it.trim().toIntOrNull() } }.getOrNull() ?: return
+        pids.forEach { pid ->
+            // Only a logcat this app started: its command line says so.
+            val cmd = runCatching { File("/proc/$pid/cmdline").readText() }.getOrDefault("")
+            if (cmd.startsWith("logcat") && cmd.contains(DIR)) runCatching { Process.killProcess(pid) }
+        }
     }
 
     private fun prune(root: File) {

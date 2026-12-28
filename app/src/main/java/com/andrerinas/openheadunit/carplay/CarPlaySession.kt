@@ -218,6 +218,11 @@ object CarPlaySession {
             }
         }
         OpenHeadunitBridge.decorateScreen = { activity, root -> CarPlayScreenDecor.addHomeButton(activity, root) }
+        // The Horizon look has its own connecting screen (2.7.3), with Home on it; the others keep DiPlay's.
+        OpenHeadunitBridge.waitingScreen = { activity, actions ->
+            if (com.andrerinas.openheadunit.main.theme.UiTheme.current(activity) == com.andrerinas.openheadunit.main.theme.UiTheme.HORIZON)
+                ConnectingScreen(activity, actions) else null
+        }
         // CarPlay's own car icon (Mahindra, in its dock) opens the same home as the Home button.
         com.shilapi.xcertplay.OpenHeadunitFlags.carHomeIntent = { ctx -> TopwayForegroundKeeper.homeIntent(ctx) }
         com.shilapi.xcertplay.OpenHeadunitFlags.microphoneGainDb = micBoost(app).toFloat()

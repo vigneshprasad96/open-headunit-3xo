@@ -6,6 +6,7 @@ import com.shilapi.xcertplay.iap2.catalog.Iap2Endpoint
 import com.shilapi.xcertplay.iap2.message.Iap2Messages
 import com.shilapi.xcertplay.iap2.trace.Iap2FrameFormatter
 import com.shilapi.xcertplay.iap2.trace.Iap2TraceDirection
+import com.shilapi.xcertplay.iap2.trace.RepeatedFrameTrace
 import com.shilapi.xcertplay.iap2.wire.Iap2Frame
 import com.shilapi.xcertplay.transport.BlockingDuplexByteStream
 import com.shilapi.xcertplay.transport.Iap2CsmChannel
@@ -23,6 +24,8 @@ class Iap2Session private constructor(
     private val traceContext: String,
     private val onTrace: (String) -> Unit,
 ) : AutoCloseable {
+    private val repeated = RepeatedFrameTrace()
+
     val isClosed: Boolean get() = channel.isClosed
 
     fun awaitReady(timeoutMillis: Long): Boolean {
@@ -92,7 +95,8 @@ class Iap2Session private constructor(
 
     private fun emitFrameTrace(direction: Iap2TraceDirection, frame: Iap2Frame) {
         try {
-            emitTrace(Iap2FrameFormatter.format(direction, traceContext, frame))
+            repeated.reduce(frame.messageId) { Iap2FrameFormatter.format(direction, traceContext, frame) }
+                ?.let(::emitTrace)
         } catch (failure: Exception) {
             emitTrace(
                 Iap2FrameFormatter.formatFailure(

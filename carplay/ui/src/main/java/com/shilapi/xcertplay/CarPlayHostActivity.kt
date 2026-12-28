@@ -169,6 +169,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     )
 
     private var connectionPanel: View? = null
+    private var hostWaitingScreen: OpenHeadunitBridge.WaitingScreen? = null
     // 中控等待视图，只覆盖本应用视频区域。
     private var projectionWaiting: ProjectionWaitingView? = null
     private var connectionInstructionsView: TextView? = null
@@ -1249,6 +1250,27 @@ open class CarPlayHostActivity : ComponentActivity() {
         }, "diplay-vpn-adb-consent").start()
     }
 
+    /** The driver's Retry; also (Open Headunit) from the host's connecting screen, at any time while connecting. */
+    private fun retryFromConnectingScreen() {
+        if (shuttingDown.get() || menuOpen || handshakeResetInProgress) return
+        // A wired start blocked after a disconnect has no session and no owner yet.
+        if (controller == null && !CarPlayBackgroundSession.hasSession()) {
+            startupRetryBudget.manualRetry()
+            startupRetryStopped = false
+            reconnectAttempts = 0
+            startupRetryButton?.visibility = View.GONE
+            setConnectionStage(R.string.connecting_to_your_iphone)
+            maybeStartCarPlay()
+            return
+        }
+        if (!CarPlayBackgroundSession.isOwner(this)) return
+        startupRetryBudget.manualRetry()
+        startupRetryStopped = false
+        reconnectAttempts = 0
+        startupRetryButton?.visibility = View.GONE
+        restartCarPlay(getString(R.string.connecting_to_your_iphone))
+    }
+
     private fun requestWirelessPermissions() {
         // Only what is not allowed yet is asked for (#784, see WirelessPermissions.toRequest). The answer is
         // still judged on every required permission, in the callback of wirelessPermissions.
@@ -2279,23 +2301,7 @@ open class CarPlayHostActivity : ComponentActivity() {
             text = getString(R.string.retry_carplay_connection)
             visibility = View.GONE
             setOnClickListener {
-                if (shuttingDown.get() || menuOpen || handshakeResetInProgress) return@setOnClickListener
-                // A wired start blocked after a disconnect has no session and no owner yet.
-                if (controller == null && !CarPlayBackgroundSession.hasSession()) {
-                    startupRetryBudget.manualRetry()
-                    startupRetryStopped = false
-                    reconnectAttempts = 0
-                    visibility = View.GONE
-                    setConnectionStage(R.string.connecting_to_your_iphone)
-                    maybeStartCarPlay()
-                    return@setOnClickListener
-                }
-                if (!CarPlayBackgroundSession.isOwner(this@CarPlayHostActivity)) return@setOnClickListener
-                startupRetryBudget.manualRetry()
-                startupRetryStopped = false
-                reconnectAttempts = 0
-                visibility = View.GONE
-                restartCarPlay(getString(R.string.connecting_to_your_iphone))
+                retryFromConnectingScreen()
             }
             startupRetryButton = this
         }
@@ -2332,6 +2338,14 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
         paintWaitingScreen()
         viewport.addView(panel, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        // Open Headunit: the host's own connecting screen instead of this panel's contents.
+        hostWaitingScreen = OpenHeadunitBridge.waitingScreen?.invoke(this, object : OpenHeadunitBridge.WaitingActions {
+            override fun retry() = retryFromConnectingScreen()
+            override fun resetWifi() = showDiPlayHome("wireless-recovery")
+        })?.also {
+            panel.visibility = View.GONE
+            viewport.addView(it.view, FrameLayout.LayoutParams(-1, -1))
+        }
         root.addView(viewport, FrameLayout.LayoutParams(-1, -1))
         // Above the video and gesture layer, below the menus.
         sidePanelBlur = ImageView(this).apply {
@@ -5954,6 +5968,7 @@ open class CarPlayHostActivity : ComponentActivity() {
             return@report
         }
         updateHotspotStatus(status)
+        hostWaitingScreen?.status(status)
         val description = status.describe()
         val englishDescription = status.describe(englishResources)
         val knownCause = (status as? CarPlayStatus.Failed)?.knownCause
@@ -5980,6 +5995,7 @@ open class CarPlayHostActivity : ComponentActivity() {
             }
             else -> Unit
         }
+        updateHostWaitingScreen()
     }
 
     private fun adoptBackgroundSession(): Boolean {
@@ -7484,6 +7500,17 @@ open class CarPlayHostActivity : ComponentActivity() {
         val noPicture = noPictureShown && SCREEN_TYPE_MAIN in activeScreenStreamTypes
         if (noPicture) stageStatusView?.text = getString(R.string.iphone_sent_no_picture)
         connectionPanel?.visibility = if (activeScreenStreamTypes.isEmpty() || noPicture) View.VISIBLE else View.GONE
+        updateHostWaitingScreen()
+    }
+
+    private fun updateHostWaitingScreen() {
+        val help = connectionHelpView?.takeIf { it.visibility == View.VISIBLE } ?: connectionInstructionsView
+        hostWaitingScreen?.info(OpenHeadunitBridge.WaitingInfo(
+            stage = stageStatusView?.text?.toString().orEmpty(),
+            help = help?.text?.toString(),
+            wireless = wirelessEnabled,
+            canReset = wifiRecoveryButton?.visibility == View.VISIBLE,
+        ))
     }
 
     // The keywords are English; matching the English text keeps the result the same in every UI language.

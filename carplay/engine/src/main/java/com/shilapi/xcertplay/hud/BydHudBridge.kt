@@ -97,8 +97,9 @@ internal object BydHudBridge {
 
     fun onFrame(frame: Iap2Frame) = synchronized(lock) {
         val change = route.accept(frame.messageId, frame.payload)
-        if (frame.messageId == BydHudRouteState.ROUTE_GUIDANCE_UPDATE ||
-            frame.messageId == BydHudRouteState.ROUTE_GUIDANCE_MANEUVER_UPDATE
+        // Only where a BYD display is in use: elsewhere this filled the drive log (2.7.3).
+        if (senderStarted && (frame.messageId == BydHudRouteState.ROUTE_GUIDANCE_UPDATE ||
+                frame.messageId == BydHudRouteState.ROUTE_GUIDANCE_MANEUVER_UPDATE)
         ) {
             Log.d(TAG, "route frame=0x${frame.messageId.toString(16)} change=$change guidance=${route.current()}")
         }

@@ -107,8 +107,8 @@
     <string name="cp_apple_tag">Apple tag on the car hotspot (experimental)</string>
     <string name="cp_apple_tag_desc">Adds the Apple device tag an iPhone looks for before joining a CarPlay hotspot by itself, at every start. Needs Check root access to have worked.</string>
     <string name="cp_copy_logs_desc">Plug in the pendrive first. Saves every drive log, crash and setting in one zip for checking on a computer.</string>
-    <string name="cp_copy_logs_working">Copying the logs…</string>
-    <string name="cp_copy_logs_usb">Saved on the pendrive:\n%1$s\n(%2$d KB). Eject the pendrive in Android (Settings › Storage, or the USB notification) before you take it out.</string>
+    <string name="cp_copy_logs_working">Copying the logs and checking the copy. This can take a few minutes. Leave the pendrive in.</string>
+    <string name="cp_copy_logs_usb">Saved on the pendrive and checked:\n%1$s\n(%2$d KB). Eject the pendrive in Android (Settings › Storage, or the USB notification) before you take it out.</string>
     <string name="cp_copy_logs_downloads">The pendrive could not be written to, so the logs were saved on the head unit in\n%1$s\nCopy that file to the pendrive with the file manager (Download folder).</string>
     <string name="cp_copy_logs_failed">Could not copy the logs: %1$s</string>
     <string name="cp_report">Save a CarPlay report</string>
@@ -116,4 +116,44 @@
     <string name="cp_report_saving">Saving the CarPlay report…</string>
     <string name="cp_report_saved">CarPlay report saved: %1$s</string>
     <string name="cp_report_failed">The CarPlay report could not be saved: %1$s</string>
+
+    <!-- The Horizon connecting screen (2.7.3) -->
+    <string name="connecting_title">Connecting to %1$s</string>
+    <string name="connecting_your_iphone">your iPhone</string>
+    <string name="connecting_the_hotspot">the car’s Wi-Fi</string>
+    <string name="connecting_now_hotspot">Turning on the car’s hotspot.</string>
+    <string name="connecting_now_bluetooth">Looking for your iPhone over Bluetooth.</string>
+    <string name="connecting_now_wifi">Your iPhone is joining the car’s Wi-Fi.</string>
+    <string name="connecting_now_carplay">Your iPhone is on the car’s Wi-Fi. Opening CarPlay.</string>
+    <string name="connecting_hotspot_failed">The car’s hotspot didn’t start</string>
+    <string name="connecting_no_iphone">Can’t find your iPhone</string>
+    <string name="connecting_no_iphone_help">Check that Bluetooth is on, and that the iPhone is connected to the car.</string>
+    <string name="connecting_not_joined">Your iPhone hasn’t joined %1$s yet</string>
+    <string name="connecting_not_joined_help">On the iPhone, open Settings, then Wi-Fi, and tap %1$s. CarPlay starts by itself once it joins.</string>
+    <string name="connecting_password_rejected">The iPhone’s password for %1$s didn’t work</string>
+    <string name="connecting_password_rejected_help">On the iPhone, open Settings, then Wi-Fi, tap %1$s and type the password again.</string>
+    <string name="connecting_carplay_slow">CarPlay hasn’t opened yet</string>
+    <string name="connecting_carplay_slow_help">Unlock the iPhone and allow CarPlay if it asks. If nothing happens, tap Try again.</string>
+    <string name="connecting_password_is">Password for %1$s:\n%2$s</string>
+    <string name="connecting_step_hotspot">Car hotspot</string>
+    <string name="connecting_step_bluetooth">iPhone on Bluetooth</string>
+    <string name="connecting_step_wifi">iPhone on %1$s Wi-Fi</string>
+    <string name="connecting_step_carplay">CarPlay</string>
+    <string name="connecting_state_on">On</string>
+    <string name="connecting_state_connected">Connected</string>
+    <string name="connecting_state_next">Next</string>
+    <string name="connecting_state_starting">Turning on</string>
+    <string name="connecting_state_connecting">Connecting</string>
+    <string name="connecting_state_joining">Joining now</string>
+    <string name="connecting_state_opening">Opening</string>
+    <string name="connecting_state_off">Not on</string>
+    <string name="connecting_state_not_connected">Not connected</string>
+    <string name="connecting_state_waiting">Still waiting</string>
+    <string name="connecting_state_rejected">Password rejected</string>
+    <string name="connecting_try_again">Try again</string>
+    <string name="connecting_show_password">Show password</string>
+    <string name="connecting_hide_password">Hide password</string>
+    <string name="connecting_reset_wifi">Reset Wi-Fi</string>
+    <string name="connecting_radio">Radio</string>
+    <string name="connecting_home">Home</string>
 </resources>

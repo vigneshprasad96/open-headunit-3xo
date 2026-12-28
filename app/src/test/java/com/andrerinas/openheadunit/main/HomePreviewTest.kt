@@ -87,6 +87,69 @@ class HomePreviewTest {
         view.findViewById<ImageView>(R.id.bento_status_wifi)?.apply { setImageResource(R.drawable.sw_ic_wifi); visibility = View.VISIBLE }
     }
 
+    /** The connecting screen (2.7.3) in the states a driver meets. */
+    @Test
+    fun connecting() {
+        val app = RuntimeEnvironment.getApplication()
+        com.shilapi.xcertplay.CarPlaySettings.setIphone(app, "00:11:22:33:44:55", "@vp")
+        com.shilapi.xcertplay.CarPlaySettings.setHotspot(app, "3XO", "example-pass")
+        val activity = Robolectric.buildActivity(ThemedHomeInflateTest.Host::class.java).setup().get()
+        var now = 1_000L
+        var retries = 0
+        fun screen(night: Boolean): com.andrerinas.openheadunit.carplay.ConnectingScreen {
+            com.andrerinas.openheadunit.main.horizon.HorizonLook.forceNight = night
+            return com.andrerinas.openheadunit.carplay.ConnectingScreen(activity, object : com.shilapi.xcertplay.OpenHeadunitBridge.WaitingActions {
+                override fun retry() { retries++ }
+                override fun resetWifi() = Unit
+            }) { now }.also { it.info(com.shilapi.xcertplay.OpenHeadunitBridge.WaitingInfo("Getting CarPlay ready…", "Keep the iPhone nearby.", true, false)) }
+        }
+        fun shot(screen: View, name: String) {
+            screen.measure(View.MeasureSpec.makeMeasureSpec(1280, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(480, View.MeasureSpec.EXACTLY))
+            screen.layout(0, 0, 1280, 480)
+            picture(screen, name)
+        }
+        fun words(view: View): List<String> = when (view) {
+            is TextView -> if (view.visibility == View.VISIBLE) listOf(view.text.toString()) else emptyList()
+            is android.view.ViewGroup -> (0 until view.childCount).flatMap { words(view.getChildAt(it)) }
+            else -> emptyList()
+        }
+        fun tap(view: View, text: String): Boolean = when {
+            view is TextView && view.text.toString() == text -> view.performClick()
+            view is android.view.ViewGroup -> (0 until view.childCount).any { tap(view.getChildAt(it), text) }
+            else -> false
+        }
+        val ready = com.shilapi.xcertplay.orchestration.CarPlayStatus.HotspotReady("3XO", "", 0, "", "192.168.43.1", "")
+        val failed = com.shilapi.xcertplay.orchestration.CarPlayStatus.Failed("x")
+        try {
+            val dusk = screen(night = true)
+            shot(dusk, "connecting-0-before")
+            dusk.status(com.shilapi.xcertplay.orchestration.CarPlayStatus.DiscoveringMfi)
+            dusk.status(ready)
+            dusk.status(com.shilapi.xcertplay.orchestration.CarPlayStatus.RunningWireless)
+            shot(dusk, "connecting-1-joining")
+            assertTrue(words(dusk).contains("Connecting to @vp") && !words(dusk).contains("Show password"))
+            now += 125_000
+            dusk.status(failed)
+            shot(dusk, "connecting-2-not-joined-dusk")
+            assertTrue(tap(dusk, "Show password"))
+            shot(dusk, "connecting-3-password-shown")
+            assertTrue(words(dusk).any { it.contains("example-pass") })
+            assertTrue(tap(dusk, "Hide password"))
+            assertTrue(words(dusk).none { it.contains("example-pass") })
+            assertTrue(tap(dusk, "Try again") && retries == 1)
+            val day = screen(night = false)
+            day.status(ready)
+            day.status(failed)
+            shot(day, "connecting-4-no-iphone-day")
+            day.status(com.shilapi.xcertplay.orchestration.CarPlayStatus.RunningWireless)
+            now += 30_000
+            day.info(com.shilapi.xcertplay.OpenHeadunitBridge.WaitingInfo("", null, true, false))
+            shot(day, "connecting-5-not-joined-day")
+        } finally {
+            com.andrerinas.openheadunit.main.horizon.HorizonLook.forceNight = null
+        }
+    }
+
     @Test
     fun aurora() = shoot(UiTheme.AURORA, "aurora")
 

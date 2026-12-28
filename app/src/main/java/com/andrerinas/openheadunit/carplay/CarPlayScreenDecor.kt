@@ -33,7 +33,12 @@ object CarPlayScreenDecor {
      */
     fun onProjectionChanged(projecting: Boolean) {
         this.projecting = projecting
-        homeButton?.get()?.visibility = if (projecting) View.GONE else View.VISIBLE
+        homeButton?.get()?.let { showHomeButton(it) }
+    }
+
+    /** Not over the Horizon connecting screen, which has a Home button of its own (2.7.3). */
+    private fun showHomeButton(button: View) {
+        button.visibility = if (projecting || UiTheme.current(button.context) == UiTheme.HORIZON) View.GONE else View.VISIBLE
     }
 
     /**
@@ -62,7 +67,7 @@ object CarPlayScreenDecor {
                 runCatching { activity.startActivity(TopwayForegroundKeeper.homeIntent(activity)) }
             }
         }
-        button.visibility = if (projecting) View.GONE else View.VISIBLE
+        showHomeButton(button)
         homeButton = java.lang.ref.WeakReference(button)
         root.addView(button, FrameLayout.LayoutParams(size, size, Gravity.BOTTOM or side).apply {
             bottomMargin = margin

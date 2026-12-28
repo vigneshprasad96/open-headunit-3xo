@@ -529,10 +529,18 @@ class CarPlaySettingsSection(private val context: Context, private val refresh: 
     private fun copyLogs() {
         val app = context.applicationContext
         val host = activity()
-        ToastUtils.showToast(app, app.getString(R.string.cp_copy_logs_working), Toast.LENGTH_SHORT, force = true)
+        // On screen until the copy is checked, so nobody pulls the pendrive early or taps twice.
+        val working = if (host != null && !host.isFinishing) {
+            android.app.AlertDialog.Builder(host).setTitle(R.string.cp_copy_logs)
+                .setMessage(R.string.cp_copy_logs_working).setCancelable(false).show()
+        } else {
+            ToastUtils.showToast(app, app.getString(R.string.cp_copy_logs_working), Toast.LENGTH_LONG, force = true)
+            null
+        }
         Thread({
             val result = runCatching { com.andrerinas.openheadunit.carplay.LogExport.export(app) }
             android.os.Handler(android.os.Looper.getMainLooper()).post {
+                runCatching { working?.dismiss() }
                 val message = result.fold(
                     onSuccess = { r ->
                         if (r.onUsb) app.getString(R.string.cp_copy_logs_usb, r.where, r.bytes / 1024)

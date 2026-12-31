@@ -59,6 +59,8 @@
     <string name="cp_mic_channel_mono">Mono (as before 2.6.0)</string>
     <string name="cp_decoder_guard">Decoder guard (experimental)</string>
     <string name="cp_decoder_guard_desc">Sets up one video decoder at a time and retries a refused start a second later. Try it if CarPlay crashes or the picture freezes.</string>
+    <string name="cp_music_start">Play music when CarPlay connects</string>
+    <string name="cp_music_start_desc">Presses Play on the iPhone if no music starts by itself. Not while the radio is on or during a call, and music you paused stays paused after a short dropout.</string>
     <string name="cp_fm">FM with CarPlay</string>
     <string name="cp_fm_desc">FM keeps playing while CarPlay is on screen. Directions play over it, and FM comes back after a call or Siri. Changes apply the next time CarPlay connects.</string>
     <string name="cp_wheel_tracks">Steering-wheel next and previous</string>

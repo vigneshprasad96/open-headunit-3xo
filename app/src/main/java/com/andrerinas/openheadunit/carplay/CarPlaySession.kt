@@ -302,6 +302,7 @@ object CarPlaySession {
         joinedWireless = wireless
         bluetooth.onCarPlayChanged(true, keepModuleLink = wireless && moduleCarriesSession())
         CarPlayWireless.onSessionStarted(app)
+        MusicOnConnect.onJoined(app)
         if (handoffPending) {
             handoffPending = false
             onBluetoothHandoff(app, bluetooth, handoffDevice)
@@ -310,6 +311,7 @@ object CarPlaySession {
 
     /** The car leaves the session (idempotent): music given back, or the dropped phone asked back. */
     private fun carLeaves(bluetooth: TopwayCallBridge) {
+        MusicOnConnect.onLeft()
         joinedWireless = false
         handoffPending = false
         handoffDevice = null

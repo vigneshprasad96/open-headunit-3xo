@@ -127,6 +127,7 @@ object CarPlayTopwayKeys {
                     AppLog.i("CarPlay keys: $name left to the unit $facts")
                 } else {
                     AppLog.i("CarPlay keys: $name to CarPlay $facts")
+                    if (id == KEY_PLAY_PAUSE) MusicOnConnect.onDriverPlayPause()
                     OpenHeadunitBridge.wheelMediaKey(when (id) { KEY_NEXT -> 1; KEY_PREVIOUS -> -1; else -> 0 })
                 }
             }

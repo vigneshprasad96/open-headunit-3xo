@@ -113,6 +113,9 @@ object OpenHeadunitBridge {
 
     fun requestSiri(): Boolean = controller()?.requestSiri() == true
 
+    /** CarPlay's own Play, which never pauses; unlike [playPause]. */
+    fun play(): Boolean = controller()?.sendMediaButton(CarPlayMediaButton.PLAY) == true
+
     fun playPause(): Boolean = controller()?.sendMediaButton(CarPlayMediaButton.PLAY_PAUSE) == true
 
     /** A steering-wheel media key the host caught itself: 0 play/pause, 1 next, -1 previous. */

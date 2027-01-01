@@ -212,7 +212,8 @@ class BlinkAutoSerialChannel internal constructor(
             sink.write(line.toByteArray(Charsets.US_ASCII))
             sink.flush()
         }
-        AppLog.d("NativeAA: [BLINK] [TX] ${line.trimEnd()}")
+        // Not the line itself: one of these frames carries the Wi-Fi password.
+        AppLog.d("NativeAA: [BLINK] [TX] ${line.length} characters")
     }
 
     fun close() {

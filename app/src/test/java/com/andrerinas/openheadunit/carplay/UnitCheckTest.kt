@@ -21,5 +21,13 @@ class UnitCheckTest {
         val report = UnitCheck.report(RuntimeEnvironment.getApplication())
         for (title in UnitCheck.commandTitles()) assertTrue(title, report.contains("===== $title:"))
         assertTrue(report.contains("===== settings about power, sleep, boot and ACC"))
+        assertTrue(report.contains("===== the car's own apps: skins"))
+    }
+
+    /** The shell accepts the command, and it only reads. */
+    @Test fun theSkinCheckIsAValidReadOnlyCommand() {
+        val parsed = ProcessBuilder("/bin/sh", "-n", "-c", UnitCheck.skinCommand).redirectErrorStream(true).start()
+        assertTrue(parsed.inputStream.bufferedReader().readText(), parsed.waitFor() == 0)
+        for (word in listOf("enable", "disable", "install", " rm ", "setprop")) assertTrue(word, word !in UnitCheck.skinCommand)
     }
 }

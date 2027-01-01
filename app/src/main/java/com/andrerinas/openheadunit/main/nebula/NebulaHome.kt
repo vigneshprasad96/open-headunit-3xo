@@ -60,7 +60,8 @@ class NebulaHome(private val root: View) {
             else -> context.getString(R.string.nb_radio_station, TopwayRadio.format(radio.band, radio.frequency), bandOf(radio))
         })
         chip(projecting && !carPlayRuns, carPlayRuns, phoneOnBluetooth, iphoneHere)
-        val line = "large=${if (androidAutoLarge) "Android Auto" else "CarPlay"} carplay=$state androidAuto=$projecting bluetoothPhone=$phoneOnBluetooth"
+        val line = "large=${if (androidAutoLarge) "Android Auto" else "CarPlay"} carplay=$state androidAuto=$projecting bluetoothPhone=$phoneOnBluetooth " +
+            "radioPlaying=${radio.isPlaying} radioKnown=${radio.frequency > 0}"
         if (line != logged) { logged = line; AppLog.i("NebulaHome: $line") }
     }
 

@@ -270,7 +270,10 @@ class TopwayRadio private constructor(context: Context) {
     private fun onMessage(what: Int, arg1: Int, arg2: Int, obj: Any?) {
         val text = (obj as? String)?.trim().orEmpty()
         when (what) {
-            MSG_SOURCE -> source = arg1
+            MSG_SOURCE -> {
+                if (source != arg1) AppLog.i("TopwayRadio: the car's sound source is $arg1 (was $source), radio playing=${arg1 == SOURCE_RADIO}")
+                source = arg1
+            }
             MSG_TUNER -> when (arg1) {
                 0 -> autoStoring = arg2 and STATUS_AUTO_STORE != 0
                 1 -> if (band != arg2) {
@@ -315,7 +318,16 @@ class TopwayRadio private constructor(context: Context) {
     // A report arrives as a burst (eighteen presets, then the tuner); one redraw covers it.
     private val notifyRunnable = Runnable { listeners.toList().forEach { it() } }
 
+    private var logged = ""
+    // After a pause: a seek passes many frequencies, and only where it stops matters.
+    private val logRunnable = Runnable {
+        val state = "${bandName(band)} ${format(band, frequency)} slot=$currentSlot stored=${presetFreq.count { it > 0 }} source=$source"
+        if (state != logged) { logged = state; AppLog.i("TopwayRadio: $state") }
+    }
+
     private fun notifyListeners() {
+        main.removeCallbacks(logRunnable)
+        main.postDelayed(logRunnable, 1_000L)
         main.removeCallbacks(notifyRunnable)
         main.post(notifyRunnable)
     }

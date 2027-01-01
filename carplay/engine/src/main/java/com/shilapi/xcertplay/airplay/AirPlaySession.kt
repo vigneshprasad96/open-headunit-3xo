@@ -983,6 +983,8 @@ class AirPlaySession(
 
     private fun openTiming(peerPort: Int): Int {
         ntp.onFirstSync = { ms -> debugLog("airplay clock: in step with the iPhone after $ms ms") }
+        ntp.onEvent = { what -> debugLog("airplay clock: $what") }
+        if (peerPort <= 0) debugLog("airplay clock: the iPhone named no clock port")
         val port = ntp.listen()
         if (peerPort > 0) peerAddress?.let { ntp.start(it, peerPort) }
         return port

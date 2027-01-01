@@ -88,7 +88,11 @@ class BentoBluetoothActivity : BaseActivity() {
         }.onFailure { AppLog.w("Bluetooth: could not open TopWay's Bluetooth app: ${it.message}") }
     }
 
+    private var pageAskedAt = 0L
+
     private fun openPage(command: Int) {
+        AppLog.i("Bluetooth: asked TopWay for its page $command")
+        pageAskedAt = android.os.SystemClock.elapsedRealtime()
         bridge.linkCommand(command)
         main.removeCallbacks(openWholeApp)
         main.postDelayed(openWholeApp, 1_500L)
@@ -161,6 +165,8 @@ class BentoBluetoothActivity : BaseActivity() {
         super.onPause()
         TopwayForegroundKeeper.onPaused(TopwayForegroundKeeper.Screen.BLUETOOTH)
         inFront = false
+        if (pageAskedAt > 0L) AppLog.i("Bluetooth: another screen came up ${android.os.SystemClock.elapsedRealtime() - pageAskedAt} ms after asking TopWay")
+        pageAskedAt = 0L
         main.removeCallbacks(openWholeApp)
         header?.stop()
     }

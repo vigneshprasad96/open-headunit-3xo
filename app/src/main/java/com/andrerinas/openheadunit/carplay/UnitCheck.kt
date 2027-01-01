@@ -64,6 +64,9 @@ object UnitCheck {
             "grep -E 'hostapd|AP-STA|IEEE 802.11|4-Way|EAPOL|WPA:|deauth|disassoc|SoftAp|Tethering' | " +
             "grep -v -i -E 'OPENHU|xcertplay|diplay|passphrase|psk=|password|preSharedKey|key=' | tail -400") }.getOrNull() ?: "not readable")
         appendLine()
+        appendLine("===== the car's own apps: skins (2.8.1, through the local ADB shell)")
+        appendLine(runCatching { RootAccess.shellCommand(context, skinCommand) }.getOrNull() ?: "not readable")
+        appendLine()
         appendLine("===== TopWay / system packages")
         runCatching {
             context.packageManager.getInstalledPackages(0).map { it.packageName }.sorted()
@@ -71,6 +74,14 @@ object UnitCheck {
                 .forEach { appendLine(it) }
         }.onFailure { appendLine("unreadable: ${it.javaClass.simpleName}") }
     }
+
+    /** Reads only. Android keeps other apps' log lines from this app, but not from the shell. */
+    internal val skinCommand = UnitSkins.Skin.values().joinToString("; ") { skin ->
+        "echo '--- ${skin.app}'; pm path ${skin.app}; pm path ${skin.pack}; cmd overlay list 2>&1 | grep -A3 ${skin.app}; " +
+            "dumpsys package ${skin.pack} 2>&1 | grep -i -E 'version|flags|overlay' | head -12"
+    } + "; echo '--- idmap'; ls -l /data/resource-cache 2>&1 | head -40; echo '--- log'; " +
+        "logcat -d -v time -b main,system,crash 2>/dev/null | grep -i -E 'idmap|overlay|com\\.tw\\.radio|skin\\.radio' | " +
+        "grep -v -E 'OPENHU|xcertplay' | tail -250"
 
     private fun run(command: String): String {
         val sink = ByteArrayOutputStream()

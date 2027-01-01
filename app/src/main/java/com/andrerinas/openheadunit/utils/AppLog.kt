@@ -144,7 +144,7 @@ object AppLog {
         // LOG_VERBOSE/LOG_DEBUG guard, used to reach SharedPreferences.getInt() through
         // Settings.exporterLogLevel — a lock plus a map lookup for lines that are mostly discarded.
         // Every caller of init() is a place the level can change, so the cache cannot go stale.
-        cachedLogLevel = settings?.logLevel ?: Log.INFO
+        cachedLogLevel = settings?.logLevel ?: Log.DEBUG
 
         val desiredSource = settings?.logSource ?: Settings.LogSource.LOGCAT
         val captureEnabled = settings?.exporterCaptureEnabled == true
@@ -191,7 +191,7 @@ object AppLog {
     var LOGGER: Logger = Logger.Android()
 
     @Volatile
-    private var cachedLogLevel: Int = Log.INFO
+    private var cachedLogLevel: Int = Log.DEBUG
     private val LOG_LEVEL get() = cachedLogLevel
 
     val logSource: Settings.LogSource get() = currentLogSource

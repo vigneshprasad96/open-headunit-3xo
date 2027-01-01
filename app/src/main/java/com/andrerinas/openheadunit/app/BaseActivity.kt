@@ -53,6 +53,7 @@ open class BaseActivity : AppCompatActivity() {
     protected open val lookChange: LookChange get() = LookChange.NEVER
     private var builtForNight: Boolean? = null
     private var lookWatcher: HorizonLook.Watcher? = null
+    private var createdAt = 0L
     private val lookHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val followLook = Runnable { if (lookChanged() && !isFinishing) recreate() }
 
@@ -64,6 +65,7 @@ open class BaseActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        createdAt = android.os.SystemClock.elapsedRealtime()
         super.onCreate(savedInstanceState)
         // The head-unit look (Synthwave or Glass), before any layout is inflated.
         currentUiTheme = UiTheme.applyTo(this)
@@ -146,6 +148,19 @@ open class BaseActivity : AppCompatActivity() {
             applyHudMirroring()
             applyWindowBackground()
             applySystemBars()
+            logScreen()
+        }
+    }
+
+    /** 2.8.1: for the car's logs, which said nothing about the screens: what came up, in which look, how big, how fast. */
+    private fun logScreen() {
+        val since = createdAt
+        createdAt = 0L
+        window.decorView.post {
+            val d = resources.displayMetrics
+            AppLog.i("Screen: ${javaClass.simpleName} in front, look=$currentUiTheme ${if (builtForNight == true) "dusk" else "day"}, " +
+                "${window.decorView.width}x${window.decorView.height} density=${d.density} font=${resources.configuration.fontScale}" +
+                if (since > 0L) ", built in ${android.os.SystemClock.elapsedRealtime() - since} ms" else ", back again")
         }
     }
 

@@ -242,6 +242,7 @@ class HomeFragment : Fragment() {
         // Dusk or day goes into the theme before any view reads it; followLook builds the home again when it changes.
         builtForNight = if (themedHome == R.layout.fragment_home_nebula)
             com.andrerinas.openheadunit.main.theme.UiTheme.applyNebula(container.context) else null
+        val buildStart = android.os.SystemClock.elapsedRealtime()
         try {
             LayoutInflater.from(container.context).inflate(
                 when {
@@ -255,6 +256,8 @@ class HomeFragment : Fragment() {
             themedHomeFailed(container, e, "built")
             return
         }
+        AppLog.i("Screen: home built in ${android.os.SystemClock.elapsedRealtime() - buildStart} ms, " +
+            "look=${com.andrerinas.openheadunit.main.theme.UiTheme.current(container.context)} bento=$bentoHome dusk=$builtForNight")
         selfModeTile = container.findViewById(R.id.self_mode_button)
         usbTile = container.findViewById(R.id.usb_button)
         settingsTile = container.findViewById(R.id.settings_button)

@@ -38,7 +38,10 @@ object DriveLog {
 
     /** Connection stages, Wi-Fi details and joins, FM, the radio, sound source, crashes. */
     internal const val EVENTS = "CONNECTION_DIAGNOSTIC|WifiJoinLog|0x570[23]|0x4301|0x4e0e|StartSession|" +
-        "Connecting screen|FM with CarPlay|TopwayRadio|DriveLog|LogExport|[Hh]otspot|[Rr]etry|FATAL EXCEPTION|Fatal signal"
+        "Connecting screen|FM with CarPlay|TopwayRadio|DriveLog|LogExport|[Hh]otspot|[Rr]etry|FATAL EXCEPTION|Fatal signal|" +
+        // 2.8.1: the music fix, the Nebula screens, the radio on the home and the skin.
+        "airplay clock|Music on connect|VpnControl|Self Mode's dummy VPN|Screen: |NebulaHome|could not be built|" +
+        "HorizonLook|TwUtilChannel|UnitSkins|Bluetooth: |Now Playing: |Skipped [0-9]+ frames"
 
     @Volatile private var process: java.lang.Process? = null
     private val extra = ArrayList<java.lang.Process>()
@@ -64,7 +67,8 @@ object DriveLog {
                     .onFailure { AppLog.w("DriveLog: ${command.last()}: ${it.message}") }
             }
             File(root, PID_FILE).writeText((listOf(p) + extra).mapNotNull(::pidOf).joinToString("\n"))
-            AppLog.i("DriveLog: saving this start's log to ${dir.absolutePath}")
+            AppLog.i("DriveLog: ${com.andrerinas.openheadunit.BuildConfig.VERSION_NAME} (${com.andrerinas.openheadunit.BuildConfig.VERSION_CODE}) " +
+                "saving this start's log to ${dir.absolutePath}")
         } catch (e: Exception) {
             AppLog.w("DriveLog: could not start logcat: ${e.message}")
         }

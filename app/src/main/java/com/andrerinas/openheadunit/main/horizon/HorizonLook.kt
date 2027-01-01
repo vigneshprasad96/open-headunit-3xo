@@ -65,7 +65,11 @@ object HorizonLook {
 
         private fun check() {
             val night = night(context)
-            if (night != last) { last = night; onChange(night) }
+            if (night == last) return
+            if (last != null) AppLog.i("HorizonLook: now ${if (night) "dusk" else "day"} " +
+                "(headlight signal=${headlights(context)}, screen dimmed=${HeadlightSensor.headlightsOn})")
+            last = night
+            onChange(night)
         }
     }
 }

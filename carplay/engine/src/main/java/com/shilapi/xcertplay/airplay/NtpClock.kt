@@ -41,6 +41,29 @@ class NtpClock : Closeable {
     @Volatile var onFirstSync: ((Long) -> Unit)? = null
     @Volatile private var startedNs = 0L
 
+    /** For the log only, off the main thread: the phone stopped answering, answers again, or its clock jumped. */
+    @Volatile var onEvent: ((String) -> Unit)? = null
+    @Volatile private var lastAnswerNs = 0L
+    @Volatile private var silent = false
+
+    private fun noteSilence() {
+        val since = maxOf(lastAnswerNs, startedNs)
+        val ms = (System.nanoTime() - since) / 1_000_000L
+        if (!silent && ms >= SILENT_AFTER_MS) {
+            silent = true
+            runCatching { onEvent?.invoke("no answer from the iPhone for $ms ms" + if (lastAnswerNs == 0L) " (none so far)" else "") }
+        }
+    }
+
+    private fun noteAnswer() {
+        val before = maxOf(lastAnswerNs, startedNs)
+        lastAnswerNs = System.nanoTime()
+        if (silent) {
+            silent = false
+            runCatching { onEvent?.invoke("the iPhone answers again after ${(lastAnswerNs - before) / 1_000_000L} ms") }
+        }
+    }
+
     /** Waits for the phone's clock; false when it is still unknown after [timeoutMs]. */
     fun awaitSync(timeoutMs: Long): Boolean = try {
         firstSync.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
@@ -84,6 +107,7 @@ class NtpClock : Closeable {
     private fun runSender() {
         var sent = 0
         while (running.get()) {
+            noteSilence()
             try {
                 sendRequest()
                 // Quick at first: music can start within a second, and is anchored on this clock.
@@ -160,6 +184,7 @@ class NtpClock : Closeable {
             if (pending == null || pending != t1) return
             pendingT1 = null
         }
+        noteAnswer()
 
         val offset = t2.subtract(t1).add(t3.subtract(t4)).toDouble() * 0.5 / TWO32_DOUBLE
         val rtt = t4.subtract(t1).subtract(t3.subtract(t2)).toDouble() / TWO32_DOUBLE
@@ -196,6 +221,8 @@ class NtpClock : Closeable {
             if (firstSync.count > 0) {
                 firstSync.countDown()
                 onFirstSync?.invoke((System.nanoTime() - startedNs) / 1_000_000L)
+            } else {
+                runCatching { onEvent?.invoke("moved by ${Math.round(offsetSec * 1000)} ms") }
             }
         }
     }
@@ -212,6 +239,7 @@ class NtpClock : Closeable {
         const val REQUEST_INTERVAL_MS = 1_000L
         const val QUICK_INTERVAL_MS = 250L
         const val QUICK_REQUESTS = 12
+        const val SILENT_AFTER_MS = 5_000L
         const val RECEIVE_BUFFER_BYTES = 2_048
         const val STEP_THRESHOLD_SEC = 0.128
         const val SLEW_GAIN = 1.0 / 8.0

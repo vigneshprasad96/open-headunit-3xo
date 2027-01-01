@@ -314,8 +314,9 @@ class Settings(private val context: Context) {
             prefs.edit().putStringSet("key-codes", list.toSet()).apply()
         }
 
+    /** 2.8.1: Debug unless the user chose another level, so a drive's log is detailed without setting anything. */
     var exporterLogLevel: LogExporter.LogLevel
-        get() = LogExporter.LogLevel.entries.getOrElse(prefs.getInt(KEY_LOG_LEVEL, LogExporter.LogLevel.INFO.ordinal)) { LogExporter.LogLevel.INFO }
+        get() = LogExporter.LogLevel.entries.getOrElse(prefs.getInt(KEY_LOG_LEVEL, LogExporter.LogLevel.DEBUG.ordinal)) { LogExporter.LogLevel.DEBUG }
         set(value) { prefs.edit().putInt(KEY_LOG_LEVEL, value.ordinal).apply() }
 
     enum class LogSource {

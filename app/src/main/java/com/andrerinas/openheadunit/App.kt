@@ -162,6 +162,7 @@ class App : Application(), Application.ActivityLifecycleCallbacks {
 
         val settings = Settings(this) // Create a Settings instance
         AppLog.init(settings, this) // Initialize AppLog with settings for conditional logging
+        AppLog.w("DriveLog: log level is ${settings.exporterLogLevel}")
 
         // Sync auto-start settings to device-protected storage so that
         // BootCompleteReceiver, UsbAttachedActivity, and AutoStartReceiver

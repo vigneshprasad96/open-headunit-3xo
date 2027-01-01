@@ -303,16 +303,23 @@
             android:taskAffinity="com.andrerinas.openheadunit.bento.radio"
             android:theme="@style/AppTheme" />
 
+        <!-- 2.8.2: Sound, Apps and Steering wheel in tasks of their own too. TopWay opens the home a second time
+             about 30 s after each start; with the shared task that home landed on top of an Apps screen already
+             open, and from then on Android answered each tap on Apps by showing that task, the home again. -->
         <activity
             android:name=".main.bento.SoundActivity"
             android:configChanges="keyboardHidden|uiMode|orientation|screenSize"
             android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.andrerinas.openheadunit.bento.sound"
             android:theme="@style/AppTheme" />
 
         <activity
             android:name=".main.bento.MoreAppsActivity"
             android:configChanges="keyboardHidden|uiMode|orientation|screenSize"
             android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.andrerinas.openheadunit.bento.apps"
             android:theme="@style/AppTheme" />
 
         <activity
@@ -324,6 +331,7 @@
         <activity
             android:name=".main.TopwayWheelActivity"
             android:exported="false"
+            android:taskAffinity="com.andrerinas.openheadunit.wheel"
             android:label="@string/topway_wheel_title"
             android:theme="@style/AppTheme" />
 

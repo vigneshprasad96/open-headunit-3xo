@@ -182,7 +182,7 @@ object CarPlayLauncher {
 
     fun openSettings(context: Context) {
         try {
-            context.startActivity(settingsIntent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(settingsIntent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
         } catch (e: Exception) {
             AppLog.e("CarPlay: could not open CarPlay settings: ${e.message}")
         }

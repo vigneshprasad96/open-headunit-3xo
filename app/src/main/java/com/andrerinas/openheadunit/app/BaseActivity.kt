@@ -159,7 +159,7 @@ open class BaseActivity : AppCompatActivity() {
         window.decorView.post {
             val d = resources.displayMetrics
             AppLog.i("Screen: ${javaClass.simpleName} in front, look=$currentUiTheme ${if (builtForNight == true) "dusk" else "day"}, " +
-                "${window.decorView.width}x${window.decorView.height} density=${d.density} font=${resources.configuration.fontScale}" +
+                "${window.decorView.width}x${window.decorView.height} density=${d.density} font=${resources.configuration.fontScale} task=$taskId${if (isTaskRoot) " (first in it)" else ""}" +
                 if (since > 0L) ", built in ${android.os.SystemClock.elapsedRealtime() - since} ms" else ", back again")
         }
     }

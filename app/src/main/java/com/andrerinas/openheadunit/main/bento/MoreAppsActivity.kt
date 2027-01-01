@@ -29,7 +29,9 @@ class MoreAppsActivity : BaseActivity() {
         private const val CLOCK_TICK_MS = 10_000L
 
         fun open(context: Context) {
-            context.startActivity(Intent(context, MoreAppsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            AppLog.i("Screen: Apps tapped")
+            context.startActivity(Intent(context, MoreAppsActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
         }
     }
 
@@ -72,7 +74,10 @@ class MoreAppsActivity : BaseActivity() {
         val backdrop: SynthwaveBackdropView? = findViewById(R.id.sw_backdrop)
         tiles.forEach { (id, action) ->
             val tile = findViewById<View>(id)
-            tile.setOnClickListener { action() }
+            tile.setOnClickListener {
+                AppLog.i("Screen: Apps, tapped ${resources.getResourceEntryName(id)}")
+                action()
+            }
             BentoUi.addPressFeedback(tile, focusScale = 1.02f)
             backdrop?.frost(tile)
         }

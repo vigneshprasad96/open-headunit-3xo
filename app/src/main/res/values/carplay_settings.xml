@@ -133,7 +133,7 @@
     <string name="connecting_not_joined">Your iPhone hasn’t joined %1$s yet</string>
     <string name="connecting_not_joined_help">On the iPhone, open Settings, then Wi-Fi, and tap %1$s. CarPlay starts by itself once it joins.</string>
     <string name="connecting_password_rejected">The iPhone’s password for %1$s didn’t work</string>
-    <string name="connecting_password_rejected_help">On the iPhone, open Settings, then Wi-Fi, tap %1$s and type the password again.</string>
+    <string name="connecting_password_rejected_help">On the iPhone, open Settings, then Wi-Fi, tap %1$s and type the password again. Show password shows this app’s copy; it must match the car’s hotspot settings.</string>
     <string name="connecting_carplay_slow">CarPlay hasn’t opened yet</string>
     <string name="connecting_carplay_slow_help">Unlock the iPhone and allow CarPlay if it asks. If nothing happens, tap Try again.</string>
     <string name="connecting_password_is">Password for %1$s:\n%2$s</string>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nebula: text and icons on a button that can be the chosen one -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true" android:color="?attr/nbOnSel" />
+    <item android:state_enabled="false" android:alpha="0.4" android:color="?attr/nbFg" />
+    <item android:color="?attr/nbFg" />
+</selector>

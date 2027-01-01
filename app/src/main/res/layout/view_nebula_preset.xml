@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nebula: one saved station. The playing one is the chosen one. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:background="@drawable/nb_btn"
+    android:clickable="true"
+    android:focusable="true"
+    android:longClickable="true">
+    <TextView
+        android:id="@+id/preset_frequency"
+        style="@style/NbText.Number"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textSize="26sp"
+        android:textColor="@color/nb_on_btn"
+        android:duplicateParentState="true"
+        android:maxLines="1" />
+    <TextView
+        android:id="@+id/preset_name"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone" />
+</LinearLayout>

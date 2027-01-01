@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nebula settings: a slider -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@drawable/nb_card_26"
+    android:layout_marginRight="12dp"
+    android:layout_marginBottom="12dp"
+    android:minHeight="79dp"
+    android:paddingLeft="22dp"
+    android:paddingRight="20dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="12dp">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:baselineAligned="false"
+        android:gravity="center_vertical">
+        <TextView
+            android:id="@+id/settingName"
+            style="@style/NbText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:textSize="19sp"
+            android:layout_weight="1" />
+        <TextView
+            android:id="@+id/settingValue"
+            style="@style/NbText.Number"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textSize="19sp" />
+    </LinearLayout>
+    <SeekBar
+        android:id="@+id/settingSlider"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="6dp"
+        android:background="@null"
+        android:progressDrawable="@drawable/nb_seek"
+        android:thumb="@drawable/nb_seek_thumb"
+        android:splitTrack="false" />
+</LinearLayout>

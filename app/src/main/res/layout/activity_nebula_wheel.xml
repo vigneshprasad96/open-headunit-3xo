@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nebula: teaching the steering wheel's buttons (proposals-nebula-apps/steering) -->
+<com.andrerinas.openheadunit.main.nebula.NebulaRootView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingLeft="28dp"
+        android:paddingTop="20dp"
+        android:paddingRight="28dp"
+        android:paddingBottom="24dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="68dp"
+            android:orientation="horizontal"
+            android:baselineAligned="false"
+            android:gravity="center_vertical">
+            <include layout="@layout/view_nebula_back" />
+            <TextView
+                android:id="@+id/sw_header_title"
+                style="@style/NbText.Title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:textSize="31sp"
+                android:layout_weight="1"
+                android:layout_marginLeft="20dp"
+                android:letterSpacing="-0.025"
+                android:maxLines="1"
+                android:ellipsize="end" />
+            <TextView
+                android:id="@+id/topway_clear"
+                style="@style/NbPill"
+                android:layout_width="wrap_content"
+                android:layout_height="68dp"
+                android:text="@string/nb_wheel_forget" />
+            <include layout="@layout/view_nebula_clock" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:orientation="horizontal"
+            android:baselineAligned="false"
+            android:layout_weight="1"
+            android:layout_marginTop="16dp">
+            <LinearLayout
+                android:layout_width="376dp"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:background="@drawable/nb_card_34"
+                android:padding="22dp">
+                <TextView
+                    android:id="@+id/topway_status"
+                    style="@style/NbText.Title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textSize="24sp"
+                    android:maxLines="5"
+                    android:ellipsize="end"
+                    android:lineSpacingMultiplier="1.05" />
+                <TextView
+                    android:id="@+id/nb_wheel_hint"
+                    style="@style/NbText.Sub"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/nb_wheel_hold_hint"
+                    android:layout_marginTop="8dp"
+                    android:lineSpacingMultiplier="1.08"
+                    android:visibility="gone" />
+                <TextView
+                    android:id="@+id/topway_diag"
+                    style="@style/NbText.Sub"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="15sp"
+                    android:layout_marginTop="8dp"
+                    android:maxLines="2"
+                    android:ellipsize="end" />
+                <View
+                    android:layout_width="1dp"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:baselineAligned="false"
+                    android:gravity="center_vertical">
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:layout_weight="1">
+                        <TextView
+                            style="@style/NbText"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/nb_wheel_impedance"
+                            android:textSize="19sp" />
+                        <TextView
+                            style="@style/NbText.Sub"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/nb_wheel_impedance_detail"
+                            android:textSize="16sp"
+                            android:layout_marginTop="2dp" />
+                    </LinearLayout>
+                    <TextView
+                        android:id="@+id/topway_impedance_low"
+                        style="@style/NbButton"
+                        android:layout_width="88dp"
+                        android:layout_height="64dp"
+                        android:text="@string/topway_wheel_impedance_low" />
+                    <TextView
+                        android:id="@+id/topway_impedance_high"
+                        style="@style/NbButton"
+                        android:layout_width="88dp"
+                        android:layout_height="64dp"
+                        android:text="@string/topway_wheel_impedance_high"
+                        android:layout_marginLeft="12dp" />
+                </LinearLayout>
+                <TextView
+                    android:id="@+id/topway_learn_toggle"
+                    style="@style/NbButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="72dp"
+                    android:text="@string/topway_wheel_start"
+                    android:layout_marginTop="18dp"
+                    android:background="@drawable/nb_btn_main"
+                    android:textColor="?attr/nbOnSel" />
+            </LinearLayout>
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/topway_functions"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:layout_marginLeft="16dp"
+                android:paddingRight="10dp"
+                android:scrollbars="vertical"
+                android:fadeScrollbars="false"
+                android:scrollbarSize="6dp"
+                android:scrollbarStyle="outsideOverlay"
+                android:scrollbarThumbVertical="@drawable/nb_scroll"
+                android:scrollbarTrackVertical="@drawable/nb_scroll_track"
+                android:overScrollMode="never"
+                android:clipToPadding="true" />
+        </LinearLayout>
+    </LinearLayout>
+</com.andrerinas.openheadunit.main.nebula.NebulaRootView>

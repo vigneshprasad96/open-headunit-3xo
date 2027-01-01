@@ -1,7 +1,9 @@
 package com.andrerinas.openheadunit.main.settings
 
 import android.content.Context
+import android.content.Intent
 import com.andrerinas.openheadunit.R
+import com.andrerinas.openheadunit.carplay.UnitSkins
 import com.andrerinas.openheadunit.main.theme.UiTheme
 import com.andrerinas.openheadunit.utils.AppLog
 
@@ -16,7 +18,8 @@ class ThemesSettingsSection(private val context: Context, private val refresh: (
         val current = UiTheme.current(context)
         val items = mutableListOf<SettingItem>()
         items.add(SettingItem.CategoryHeader("themeLook", R.string.theme_category_look))
-        for (theme in UiTheme.values()) {
+        // The default first.
+        for (theme in UiTheme.values().sortedByDescending { it == UiTheme.NEBULA }) {
             items.add(SettingItem.ToggleSettingEntry(
                 stableId = "theme_${theme.key}",
                 nameResId = theme.label,
@@ -48,6 +51,34 @@ class ThemesSettingsSection(private val context: Context, private val refresh: (
             ))
         }
         items.add(SettingItem.InfoBanner("themeInfo", R.string.theme_info))
+        UnitSkins.Skin.values().filter { UnitSkins.isFor(context, it) }.forEach { addSkin(items, it) }
         return items
+    }
+
+    /** The switch for one of the car's own apps, a way to open that app, and what the last try led to. */
+    private fun addSkin(items: MutableList<SettingItem>, skin: UnitSkins.Skin) {
+        val busy = UnitSkins.working == skin
+        items.add(SettingItem.CategoryHeader("skins", R.string.skin_category))
+        items.add(SettingItem.ToggleSettingEntry(
+            stableId = "skin_${skin.app}",
+            nameResId = R.string.skin_radio,
+            descriptionResId = if (busy) R.string.skin_working else R.string.skin_radio_summary,
+            isChecked = UnitSkins.isOn(context, skin) != busy,
+            isEnabled = UnitSkins.working == null,
+            onCheckedChanged = { on ->
+                UnitSkins.set(context, skin, on, refresh)
+                refresh()
+            },
+        ))
+        items.add(SettingItem.SettingEntry(
+            stableId = "skin_open_${skin.app}",
+            nameResId = R.string.skin_open_radio,
+            value = context.getString(R.string.skin_open_radio_summary),
+            onClick = {
+                runCatching { context.startActivity(context.packageManager.getLaunchIntentForPackage(skin.app)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    .onFailure { AppLog.w("Settings: could not open ${skin.app}: ${it.message}") }
+            },
+        ))
+        UnitSkins.lastResult(context, skin)?.takeUnless { busy }?.let { items.add(SettingItem.InfoBanner("skinResult_${skin.app}", R.string.skin_category, it)) }
     }
 }

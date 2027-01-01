@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nebula home: the large blue phone card, CarPlay's or (while it is connected) Android Auto's. NebulaHome fills it. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/nb_large"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingLeft="28dp"
+    android:paddingTop="26dp"
+    android:paddingRight="28dp"
+    android:paddingBottom="26dp"
+    android:visibility="gone">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="68dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:layout_width="68dp"
+            android:layout_height="68dp"
+            android:background="@drawable/nb_glass_box">
+
+            <ImageView
+                android:id="@+id/nb_tile_icon"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                app:tint="@color/nb_on_blue" />
+        </FrameLayout>
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <FrameLayout
+            android:layout_width="60dp"
+            android:layout_height="60dp"
+            android:background="@drawable/nb_glass_circle">
+
+            <ImageView
+                android:layout_width="27dp"
+                android:layout_height="27dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                app:srcCompat="@drawable/nb_ic_arrow"
+                app:tint="@color/nb_on_blue" />
+        </FrameLayout>
+    </LinearLayout>
+
+    <View
+        android:layout_width="1dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <TextView
+        android:id="@+id/nb_tile_name"
+        style="@style/NbText.Title"
+        android:letterSpacing="-0.03"
+        android:maxLines="1"
+        android:textColor="@color/nb_on_blue"
+        android:textSize="43sp" />
+
+    <TextView
+        android:id="@+id/nb_tile_status"
+        style="@style/NbText"
+        android:layout_marginTop="8dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/nb_on_blue_soft"
+        android:textSize="22sp" />
+</LinearLayout>

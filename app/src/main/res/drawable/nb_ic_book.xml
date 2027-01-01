@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nebula icon: phonebook -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M6,3.5h11.5A1.5,1.5 0 0,1 19,5v14a1.5,1.5 0 0,1 -1.5,1.5H6z" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.1" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M10.5,10a2,2 0 1,0 4,0a2,2 0 1,0 -4,0z" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.1" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M9.2,16c0.4,-1.8 1.7,-2.6 3.3,-2.6s2.9,0.8 3.3,2.6" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.1" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

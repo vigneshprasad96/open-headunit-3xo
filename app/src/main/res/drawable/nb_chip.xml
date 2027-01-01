@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nebula: where the music comes from -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"><solid android:color="?attr/nbChip" /><corners android:radius="999dp" /></shape>

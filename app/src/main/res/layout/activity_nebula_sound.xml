@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nebula: the car's sound on one screen (proposals-nebula-apps/sound). SoundActivity builds the rows. -->
+<com.andrerinas.openheadunit.main.nebula.NebulaRootView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingLeft="28dp"
+        android:paddingTop="20dp"
+        android:paddingRight="28dp"
+        android:paddingBottom="24dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="68dp"
+            android:orientation="horizontal"
+            android:baselineAligned="false"
+            android:gravity="center_vertical">
+            <include layout="@layout/view_nebula_back" />
+            <TextView
+                android:id="@+id/sw_header_title"
+                style="@style/NbText.Title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:textSize="31sp"
+                android:layout_weight="1"
+                android:layout_marginLeft="20dp"
+                android:letterSpacing="-0.025"
+                android:maxLines="1"
+                android:ellipsize="end" />
+            <TextView
+                android:id="@+id/sound_hifi"
+                style="@style/NbPill"
+                android:layout_width="wrap_content"
+                android:layout_height="68dp"
+                android:text="@string/sound_hifi"
+                android:layout_marginLeft="12dp" />
+            <TextView
+                android:id="@+id/sound_centre"
+                style="@style/NbPill"
+                android:layout_width="wrap_content"
+                android:layout_height="68dp"
+                android:text="@string/sound_centre"
+                android:layout_marginLeft="12dp" />
+            <TextView
+                android:id="@+id/sound_speakers"
+                style="@style/NbPill"
+                android:layout_width="wrap_content"
+                android:layout_height="68dp"
+                android:text="@string/sound_speakers"
+                android:layout_marginLeft="12dp" />
+            <TextView
+                android:id="@+id/sound_reset"
+                style="@style/NbPill"
+                android:layout_width="wrap_content"
+                android:layout_height="68dp"
+                android:text="@string/sound_reset"
+                android:layout_marginLeft="12dp" />
+            <include layout="@layout/view_nebula_clock" />
+        </LinearLayout>
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:layout_marginTop="16dp">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="horizontal"
+                android:baselineAligned="false">
+                <LinearLayout
+                    android:id="@+id/sound_presets"
+                    android:layout_width="308dp"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical"
+                    android:background="@drawable/nb_card_34"
+                    android:padding="22dp" />
+                <LinearLayout
+                    android:id="@+id/sound_bands"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical"
+                    android:background="@drawable/nb_card_34"
+                    android:layout_weight="1"
+                    android:layout_marginLeft="16dp"
+                    android:paddingLeft="24dp"
+                    android:paddingRight="24dp"
+                    android:paddingTop="16dp"
+                    android:paddingBottom="16dp" />
+                <LinearLayout
+                    android:id="@+id/sound_zone"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical"
+                    android:background="@drawable/nb_card_34"
+                    android:layout_weight="1"
+                    android:layout_marginLeft="16dp"
+                    android:paddingLeft="24dp"
+                    android:paddingRight="24dp"
+                    android:paddingTop="16dp"
+                    android:paddingBottom="16dp" />
+            </LinearLayout>
+            <LinearLayout
+                android:id="@+id/sound_notice"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:background="@drawable/nb_card_34"
+                android:padding="22dp"
+                android:gravity="center"
+                android:clickable="true"
+                android:visibility="gone">
+                <TextView
+                    android:id="@+id/sound_notice_text"
+                    style="@style/NbText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="22sp"
+                    android:gravity="center"
+                    android:lineSpacingMultiplier="1.15"
+                    android:maxWidth="760dp" />
+                <TextView
+                    android:id="@+id/sound_open_topway"
+                    style="@style/NbButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="72dp"
+                    android:text="@string/sound_open_topway"
+                    android:layout_marginTop="24dp"
+                    android:background="@drawable/nb_btn_main"
+                    android:textColor="?attr/nbOnSel"
+                    android:paddingLeft="32dp"
+                    android:paddingRight="32dp"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+</com.andrerinas.openheadunit.main.nebula.NebulaRootView>

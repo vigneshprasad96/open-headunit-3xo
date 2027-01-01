@@ -39,6 +39,9 @@ class BentoRadioActivity : BaseActivity() {
         }
     }
 
+
+    override val lookChange get() = LookChange.LIVE
+    private var nebula = false
     private lateinit var radio: TopwayRadio
     private lateinit var topBar: Synthwave.TopBar
     private lateinit var station: TextView
@@ -71,7 +74,7 @@ class BentoRadioActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_bento_radio)
+        nebula = setLookContentView(R.layout.activity_nebula_radio, R.layout.activity_bento_radio)
         radio = TopwayRadio.get(this)
 
         findViewById<TextView>(R.id.sw_header_title).setText(R.string.tv_radio)
@@ -95,8 +98,8 @@ class BentoRadioActivity : BaseActivity() {
         page = findViewById(R.id.radio_page)
         radioText.isSelected = true // marquee
 
-        Synthwave.scope(tuner)
-        findViewById<SynthwaveBackdropView>(R.id.sw_backdrop).frost(
+        if (!nebula) Synthwave.scope(tuner)
+        findViewById<SynthwaveBackdropView>(R.id.sw_backdrop)?.frost(
             findViewById(R.id.radio_tuner_card), findViewById(R.id.radio_presets_card),
         )
 
@@ -170,7 +173,7 @@ class BentoRadioActivity : BaseActivity() {
     /** Three rows of two station buttons. */
     private fun buildPresets() {
         val container = findViewById<LinearLayout>(R.id.radio_presets)
-        val gap = (10 * resources.displayMetrics.density).toInt()
+        val gap = ((if (nebula) 12 else 10) * resources.displayMetrics.density).toInt()
         for (row in 0 until PER_PAGE / 2) {
             val line = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -180,7 +183,7 @@ class BentoRadioActivity : BaseActivity() {
             }
             for (col in 0 until 2) {
                 val index = row * 2 + col
-                val button = layoutInflater.inflate(R.layout.view_bento_preset, line, false).apply {
+                val button = layoutInflater.inflate(if (nebula) R.layout.view_nebula_preset else R.layout.view_bento_preset, line, false).apply {
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
                         if (col > 0) leftMargin = gap
                     }
@@ -218,6 +221,11 @@ class BentoRadioActivity : BaseActivity() {
         val err = radio.error
         if (err != null) {
             kicker.text = getString(R.string.bento_radio_unavailable)
+            if (nebula) {
+                unit.text = getString(R.string.bento_radio_unavailable)
+                station.visibility = View.GONE
+                radioText.visibility = View.GONE
+            }
             // Keep the buttons labelled, so the screen does not look broken while the tuner is silent.
             scan.setText(R.string.bento_radio_scan)
             renderPresets()
@@ -233,8 +241,8 @@ class BentoRadioActivity : BaseActivity() {
         station.text = if (playing) radio.stationName else getString(R.string.tv_radio_off)
         station.visibility = if (station.text.isNullOrBlank()) View.GONE else View.VISIBLE
         radioText.text = radio.radioText
-        radioText.visibility = if (radio.radioText.isBlank() || !playing) View.INVISIBLE else View.VISIBLE
-        power.isSelected = playing
+        radioText.visibility = if (radio.radioText.isBlank() || !playing) (if (nebula) View.GONE else View.INVISIBLE) else View.VISIBLE
+        power.isSelected = playing && !nebula
         tuner.alpha = if (playing) 1f else 0.5f
         val range = radio.range
         dial.setTuning(range.min, range.max, range.step, !radio.isFm, radio.frequency)
@@ -251,7 +259,7 @@ class BentoRadioActivity : BaseActivity() {
 
     private fun renderPresets() {
         val presets = radio.presets
-        page.text = getString(R.string.bento_radio_page, currentPage + 1, PAGES)
+        page.text = getString(if (nebula) R.string.nb_radio_page else R.string.bento_radio_page, currentPage + 1, PAGES)
         val pink = UiTheme.color(this, R.attr.uiHighlight)
         val soft = UiTheme.color(this, R.attr.uiTextSoft)
         presetViews.forEachIndexed { index, view ->

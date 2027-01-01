@@ -104,7 +104,8 @@ object Synthwave {
 
         private fun renderWifi(icon: ImageView) {
             val on = wifiConnected()
-            icon.setImageResource(if (on) R.drawable.sw_ic_wifi else R.drawable.sw_ic_wifi_off)
+            val image = if (on) R.drawable.sw_ic_wifi else R.drawable.sw_ic_wifi_off
+            icon.setImageResource(if (UiTheme.isNebula(context)) com.andrerinas.openheadunit.main.nebula.NebulaUi.icon(image) else image)
             icon.alpha = if (on) 1f else DIM
             icon.contentDescription = context.getString(if (on) R.string.tv_wifi_on else R.string.tv_wifi_off)
         }

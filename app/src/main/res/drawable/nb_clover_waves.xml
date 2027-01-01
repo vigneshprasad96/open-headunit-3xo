@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nebula icon: the clover's waves -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="120dp" android:height="120dp" android:viewportWidth="120" android:viewportHeight="120">
+    <path android:pathData="M39.25,52h0a3.25,3.25 0 0,1 3.25,3.25v9.5a3.25,3.25 0 0,1 -3.25,3.25h-0a3.25,3.25 0 0,1 -3.25,-3.25v-9.5a3.25,3.25 0 0,1 3.25,-3.25z" android:fillColor="#FFFFFFFF" android:fillAlpha="0.6" />
+    <path android:pathData="M50.25,42h0a3.25,3.25 0 0,1 3.25,3.25v29.5a3.25,3.25 0 0,1 -3.25,3.25h-0a3.25,3.25 0 0,1 -3.25,-3.25v-29.5a3.25,3.25 0 0,1 3.25,-3.25z" android:fillColor="#FFFFFFFF" android:fillAlpha="0.86" />
+    <path android:pathData="M60.75,34h0a3.25,3.25 0 0,1 3.25,3.25v45.5a3.25,3.25 0 0,1 -3.25,3.25h-0a3.25,3.25 0 0,1 -3.25,-3.25v-45.5a3.25,3.25 0 0,1 3.25,-3.25z" android:fillColor="#FFFFFFFF" />
+    <path android:pathData="M71.25,44h0a3.25,3.25 0 0,1 3.25,3.25v25.5a3.25,3.25 0 0,1 -3.25,3.25h-0a3.25,3.25 0 0,1 -3.25,-3.25v-25.5a3.25,3.25 0 0,1 3.25,-3.25z" android:fillColor="#FFFFFFFF" android:fillAlpha="0.86" />
+    <path android:pathData="M81.75,53h0a3.25,3.25 0 0,1 3.25,3.25v7.5a3.25,3.25 0 0,1 -3.25,3.25h-0a3.25,3.25 0 0,1 -3.25,-3.25v-7.5a3.25,3.25 0 0,1 3.25,-3.25z" android:fillColor="#FFFFFFFF" android:fillAlpha="0.6" />
+</vector>

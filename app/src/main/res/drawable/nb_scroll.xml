@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nebula: the scroll bar -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"><solid android:color="?attr/nbMuted" /><corners android:radius="3dp" /><size android:width="6dp" android:height="60dp" /></shape>

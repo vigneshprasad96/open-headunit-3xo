@@ -209,36 +209,38 @@ class HomePreviewTest {
         println("Home preview: $out (${bitmap.width}x${bitmap.height})")
     }
 
-    /** A plain RGBA PNG (unit tests compile against android.jar, so there is no ImageIO). */
-    private fun writePng(bitmap: Bitmap, out: File) {
-        val w = bitmap.width
-        val h = bitmap.height
-        val pixels = IntArray(w * h)
-        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
-        val raw = ByteArrayOutputStream(h * (1 + w * 4))
-        for (y in 0 until h) {
-            raw.write(0)
-            for (x in 0 until w) {
-                val p = pixels[y * w + x]
-                raw.write(p shr 16 and 0xFF)
-                raw.write(p shr 8 and 0xFF)
-                raw.write(p and 0xFF)
-                raw.write(p ushr 24)
+    companion object {
+        /** A plain RGBA PNG (unit tests compile against android.jar, so there is no ImageIO). */
+        fun writePng(bitmap: Bitmap, out: File) {
+            val w = bitmap.width
+            val h = bitmap.height
+            val pixels = IntArray(w * h)
+            bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+            val raw = ByteArrayOutputStream(h * (1 + w * 4))
+            for (y in 0 until h) {
+                raw.write(0)
+                for (x in 0 until w) {
+                    val p = pixels[y * w + x]
+                    raw.write(p shr 16 and 0xFF)
+                    raw.write(p shr 8 and 0xFF)
+                    raw.write(p and 0xFF)
+                    raw.write(p ushr 24)
+                }
             }
-        }
-        val idat = ByteArrayOutputStream().also { DeflaterOutputStream(it).use { z -> z.write(raw.toByteArray()) } }.toByteArray()
-        DataOutputStream(FileOutputStream(out)).use { png ->
-            png.write(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A))
-            fun chunk(type: String, data: ByteArray) {
-                val name = type.toByteArray(Charsets.US_ASCII)
-                png.writeInt(data.size)
-                png.write(name)
-                png.write(data)
-                png.writeInt(CRC32().apply { update(name); update(data) }.value.toInt())
+            val idat = ByteArrayOutputStream().also { DeflaterOutputStream(it).use { z -> z.write(raw.toByteArray()) } }.toByteArray()
+            DataOutputStream(FileOutputStream(out)).use { png ->
+                png.write(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A))
+                fun chunk(type: String, data: ByteArray) {
+                    val name = type.toByteArray(Charsets.US_ASCII)
+                    png.writeInt(data.size)
+                    png.write(name)
+                    png.write(data)
+                    png.writeInt(CRC32().apply { update(name); update(data) }.value.toInt())
+                }
+                chunk("IHDR", ByteBuffer.allocate(13).putInt(w).putInt(h).put(8).put(6).put(0).put(0).put(0).array())
+                chunk("IDAT", idat)
+                chunk("IEND", ByteArray(0))
             }
-            chunk("IHDR", ByteBuffer.allocate(13).putInt(w).putInt(h).put(8).put(6).put(0).put(0).put(0).array())
-            chunk("IDAT", idat)
-            chunk("IEND", ByteArray(0))
         }
     }
 }

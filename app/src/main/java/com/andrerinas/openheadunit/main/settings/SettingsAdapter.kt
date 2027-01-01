@@ -91,7 +91,8 @@ sealed class SettingItem {
     ) : SettingItem()
 }
 
-class SettingsAdapter : ListAdapter<SettingItem, RecyclerView.ViewHolder>(SettingsDiffCallback()) { // Inherit from ListAdapter
+/** [nebula] draws every row as a card of its own (2.8.0), in the two columns SettingsFragment lays out. */
+class SettingsAdapter(private val nebula: Boolean = false) : ListAdapter<SettingItem, RecyclerView.ViewHolder>(SettingsDiffCallback()) { // Inherit from ListAdapter
 
     // Define View Types
     companion object {
@@ -104,6 +105,10 @@ class SettingsAdapter : ListAdapter<SettingItem, RecyclerView.ViewHolder>(Settin
         private const val VIEW_TYPE_SEGMENTED = 7
         private const val VIEW_TYPE_STREAM = 8
     }
+
+    /** Short rows take one of Nebula's two columns; names, notes, sliders and button rows take both. */
+    fun isHalfWidth(position: Int): Boolean =
+        position in 0 until itemCount && getItemViewType(position).let { it == VIEW_TYPE_SETTING || it == VIEW_TYPE_TOGGLE }
 
     override fun getItemViewType(position: Int): Int {
         return when (getItem(position)) { // Use getItem() from ListAdapter
@@ -120,6 +125,20 @@ class SettingsAdapter : ListAdapter<SettingItem, RecyclerView.ViewHolder>(Settin
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
+        if (nebula) {
+            fun card(layout: Int) = inflater.inflate(layout, parent, false)
+            return when (viewType) {
+                VIEW_TYPE_HEADER -> HeaderViewHolder(card(R.layout.layout_nebula_setting_header))
+                VIEW_TYPE_SETTING -> SettingViewHolder(card(R.layout.layout_nebula_setting_item))
+                VIEW_TYPE_TOGGLE -> ToggleSettingViewHolder(card(R.layout.layout_nebula_setting_toggle))
+                VIEW_TYPE_SLIDER -> SliderSettingViewHolder(card(R.layout.layout_nebula_setting_slider))
+                VIEW_TYPE_INFO_BANNER -> InfoBannerViewHolder(card(R.layout.layout_nebula_setting_info))
+                VIEW_TYPE_ACTION_BUTTON -> ActionButtonViewHolder(card(R.layout.layout_nebula_setting_action))
+                VIEW_TYPE_SEGMENTED -> SegmentedButtonViewHolder(card(R.layout.layout_nebula_setting_segmented), radiusDp = 24f, strokeDp = 1f)
+                VIEW_TYPE_STREAM -> StreamSettingViewHolder(card(R.layout.layout_nebula_setting_stream))
+                else -> throw IllegalArgumentException("Unknown view type: $viewType")
+            }
+        }
         return when (viewType) {
             VIEW_TYPE_HEADER -> HeaderViewHolder(inflater.inflate(R.layout.layout_category_header, parent, false))
             VIEW_TYPE_SETTING -> SettingViewHolder(inflater.inflate(R.layout.layout_setting_item, parent, false))
@@ -153,6 +172,7 @@ class SettingsAdapter : ListAdapter<SettingItem, RecyclerView.ViewHolder>(Settin
     }
 
     private fun updateItemVisuals(view: View, position: Int) {
+        if (nebula) return // each row is its own card
         val prev = if (position > 0) getItem(position - 1) else null
         val next = if (position < itemCount - 1) getItem(position + 1) else null
 
@@ -304,7 +324,11 @@ class SettingsAdapter : ListAdapter<SettingItem, RecyclerView.ViewHolder>(Settin
         }
     }
 
-    class SegmentedButtonViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+    class SegmentedButtonViewHolder(
+        itemView: View,
+        private val radiusDp: Float = 16f,
+        private val strokeDp: Float = 2f,
+    ) : RecyclerView.ViewHolder(itemView) {
         private val settingName: TextView = itemView.findViewById(R.id.settingName)
         private val btn1: com.google.android.material.button.MaterialButton = itemView.findViewById(R.id.btnOption1)
         private val btn2: com.google.android.material.button.MaterialButton = itemView.findViewById(R.id.btnOption2)
@@ -326,7 +350,7 @@ class SettingsAdapter : ListAdapter<SettingItem, RecyclerView.ViewHolder>(Settin
             }
 
             // Fixed 16dp radius like cards/save button
-            val radius = 16f * itemView.resources.displayMetrics.density
+            val radius = radiusDp * itemView.resources.displayMetrics.density
 
             visibleButtons.forEachIndexed { index, button ->
                 val shapeModel = when (index) {
@@ -355,7 +379,7 @@ class SettingsAdapter : ListAdapter<SettingItem, RecyclerView.ViewHolder>(Settin
                 }
 
                 // Ensure stroke is 2dp and themed
-                button.strokeWidth = (2 * itemView.resources.displayMetrics.density).toInt()
+                button.strokeWidth = (strokeDp * itemView.resources.displayMetrics.density).toInt()
 
                 button.setOnClickListener {
                     if (index != setting.selectedIndex) {

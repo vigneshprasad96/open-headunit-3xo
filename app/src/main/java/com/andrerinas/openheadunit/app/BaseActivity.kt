@@ -16,6 +16,7 @@ import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.andrerinas.openheadunit.R
+import com.andrerinas.openheadunit.main.horizon.HorizonLook
 import com.andrerinas.openheadunit.main.theme.UiTheme
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.AppThemeManager
@@ -42,6 +43,22 @@ open class BaseActivity : AppCompatActivity() {
     private var currentHomeBackgroundImagePath: String? = null
     private var currentUiTheme: UiTheme? = null
 
+    /** When a screen follows the headlights between Nebula's day and dusk (it is built again in the other one). */
+    protected enum class LookChange { NEVER, ON_RETURN, LIVE }
+
+    /**
+     * NEVER unless a screen says otherwise: building a projection, or Settings with unsaved changes, again
+     * would end or lose it. They take the right one the next time they open.
+     */
+    protected open val lookChange: LookChange get() = LookChange.NEVER
+    private var builtForNight: Boolean? = null
+    private var lookWatcher: HorizonLook.Watcher? = null
+    private val lookHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val followLook = Runnable { if (lookChanged() && !isFinishing) recreate() }
+
+    private fun lookChanged(): Boolean = lookChange != LookChange.NEVER && builtForNight != null &&
+        currentUiTheme == UiTheme.NEBULA && builtForNight != HorizonLook.night(this)
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(LocaleHelper.wrapContext(newBase))
     }
@@ -50,6 +67,7 @@ open class BaseActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         // The head-unit look (Synthwave or Glass), before any layout is inflated.
         currentUiTheme = UiTheme.applyTo(this)
+        builtForNight = HorizonLook.night(this)
         val settings = Settings(this)
         currentLanguage = settings.appLanguage
         currentAppTheme = settings.appTheme
@@ -72,6 +90,23 @@ open class BaseActivity : AppCompatActivity() {
     override fun setContentView(layoutResID: Int) {
         super.setContentView(layoutResID)
         applyHudMirroring()
+    }
+
+    /**
+     * The screen in the current look: [nebula] with Nebula, [other] with the rest. Returns true for Nebula's. Its
+     * layouts could not be tried on the unit before release, so one that fails to build gives way to the other.
+     */
+    protected fun setLookContentView(nebula: Int, other: Int): Boolean {
+        if (currentUiTheme == UiTheme.NEBULA) {
+            try {
+                setContentView(nebula)
+                return true
+            } catch (e: Throwable) {
+                AppLog.e("${javaClass.simpleName}: the Nebula screen could not be built, using the other one: $e | ${generateSequence(e.cause) { it.cause }.lastOrNull()}")
+            }
+        }
+        setContentView(other)
+        return false
     }
 
     override fun setContentView(view: View?) {
@@ -105,13 +140,30 @@ open class BaseActivity : AppCompatActivity() {
             currentUseExtremeDarkMode != settings.useExtremeDarkMode ||
             currentHudMirroring != settings.hudMirroring ||
             currentHomeBackgroundImagePath != settings.homeBackgroundImagePath ||
-            currentUiTheme != UiTheme.current(this)) {
+            currentUiTheme != UiTheme.current(this) || lookChanged()) {
             recreate()
         } else {
             applyHudMirroring()
             applyWindowBackground()
             applySystemBars()
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (lookChange != LookChange.LIVE || currentUiTheme != UiTheme.NEBULA) return
+        // A short wait: a flicker of the headlights must not rebuild the screen twice.
+        lookWatcher = HorizonLook.Watcher(this) {
+            lookHandler.removeCallbacks(followLook)
+            lookHandler.postDelayed(followLook, LOOK_SETTLE_MS)
+        }.also { it.start() }
+    }
+
+    override fun onStop() {
+        lookHandler.removeCallbacks(followLook)
+        lookWatcher?.stop()
+        lookWatcher = null
+        super.onStop()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -126,6 +178,10 @@ open class BaseActivity : AppCompatActivity() {
      */
     protected fun applySystemBars() {
         com.andrerinas.openheadunit.utils.SystemUI.applySystemBars(window, Settings(this).fullscreenMode)
+    }
+
+    private companion object {
+        const val LOOK_SETTLE_MS = 1_500L
     }
 
     /** How many opaque full-screen views (TvAmbientView) cover the window right now. */

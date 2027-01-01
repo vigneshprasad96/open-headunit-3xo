@@ -38,12 +38,17 @@ class SoundActivity : BaseActivity() {
         private const val CLOCK_TICK_MS = 10_000L
         private const val ANSWER_WAIT_MS = 4_000L
         private const val TOPWAY_EQ = "com.tw.eq"
+        /** Half the Nebula slider's knob, so its centre reaches both ends of the track. */
+        private const val SLIDER_INSET = 16
 
         fun open(context: Context) {
             context.startActivity(Intent(context, SoundActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
 
+
+    override val lookChange get() = LookChange.LIVE
+    private var nebula = false
     private lateinit var sound: TopwaySound
     private lateinit var topBar: Synthwave.TopBar
     private val main = Handler(Looper.getMainLooper())
@@ -76,7 +81,7 @@ class SoundActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_sound)
+        nebula = setLookContentView(R.layout.activity_nebula_sound, R.layout.activity_sound)
         sound = TopwaySound.get(this)
         findViewById<TextView>(R.id.sw_header_title).setText(R.string.sound_title)
         topBar = Synthwave.TopBar(
@@ -86,11 +91,13 @@ class SoundActivity : BaseActivity() {
             wifi = findViewById(R.id.sw_header_wifi),
         )
         findViewById<View>(R.id.bento_back).setOnClickListener { finish() }
-        findViewById<SynthwaveBackdropView>(R.id.sw_backdrop).frost(
-            findViewById(R.id.sound_eq_card), findViewById(R.id.sound_zone_card),
-        )
-        Synthwave.scope(findViewById(R.id.sound_bands))
-        Synthwave.scope(findViewById(R.id.sound_zone))
+        if (!nebula) {
+            findViewById<SynthwaveBackdropView>(R.id.sw_backdrop).frost(
+                findViewById(R.id.sound_eq_card), findViewById(R.id.sound_zone_card),
+            )
+            Synthwave.scope(findViewById(R.id.sound_bands))
+            Synthwave.scope(findViewById(R.id.sound_zone))
+        }
         findViewById<View>(R.id.sound_reset).setOnClickListener { sound.reset() }
         findViewById<View>(R.id.sound_hifi).setOnClickListener {
             sound.hiFi()
@@ -137,17 +144,20 @@ class SoundActivity : BaseActivity() {
             R.string.sound_preset_rock, R.string.sound_preset_news, R.string.sound_preset_urban, R.string.sound_preset_techno,
         )
         val container = findViewById<LinearLayout>(R.id.sound_presets)
-        val gap = dp(8)
-        for (row in 0 until 2) {
+        // Nebula: two columns of four, filling the card; the other look: two rows of four.
+        val columns = if (nebula) 2 else 4
+        val gap = dp(if (nebula) 12 else 8)
+        for (row in 0 until names.size / columns) {
             val line = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40)).apply {
+                layoutParams = (if (nebula) LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+                    else LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40))).apply {
                     if (row > 0) topMargin = gap
                 }
             }
-            for (col in 0 until 4) {
-                val preset = row * 4 + col + 1
-                val button = glassButton(getString(names[preset - 1]), 15f).apply {
+            for (col in 0 until columns) {
+                val preset = row * columns + col + 1
+                val button = glassButton(getString(names[preset - 1]), if (nebula) 19f else 15f).apply {
                     setOnClickListener { sound.setPreset(preset) }
                 }
                 line.addView(button, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
@@ -163,6 +173,7 @@ class SoundActivity : BaseActivity() {
         val container = findViewById<LinearLayout>(R.id.sound_bands)
         val names = listOf(R.string.sound_bass, R.string.sound_middle, R.string.sound_treble)
         for (band in 0..2) {
+            if (nebula) { nebulaBand(container, band, names[band]); continue }
             val row = row(container)
             row.addView(label(getString(names[band])), LinearLayout.LayoutParams(dp(78), LinearLayout.LayoutParams.WRAP_CONTENT))
             val frequency = glassButton("", 13f).apply {
@@ -179,13 +190,34 @@ class SoundActivity : BaseActivity() {
         }
     }
 
+    /** The name and value over a full-width slider, the frequency button beside them. */
+    private fun nebulaBand(container: LinearLayout, band: Int, name: Int) {
+        val row = row(container)
+        val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(SLIDER_INSET), 0, dp(SLIDER_INSET), 0) }
+        head.addView(label(getString(name)), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        val value = valueText()
+        head.addView(value)
+        left.addView(head)
+        val bar = slider(TopwaySound.BAND_MAX) { sound.setBand(band, it) }
+        left.addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
+        row.addView(left, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        val frequency = glassButton("", 18f).apply {
+            setOnClickListener { sound.setFrequency(band, (sound.state.frequencies[band] + 1) % 4) }
+        }
+        row.addView(frequency, LinearLayout.LayoutParams(dp(104), dp(66)).apply { leftMargin = dp(14) })
+        bandBars.add(bar)
+        bandValues.add(value)
+        frequencyButtons.add(frequency)
+    }
+
     private fun buildZone() {
         val container = findViewById<LinearLayout>(R.id.sound_zone)
         fun sliderRow(name: Int, max: Int, onChange: (Int) -> Unit): Pair<SeekBar, TextView> {
             val row = row(container)
-            row.addView(label(getString(name)), LinearLayout.LayoutParams(dp(96), LinearLayout.LayoutParams.WRAP_CONTENT))
+            row.addView(label(getString(name)), LinearLayout.LayoutParams(dp(if (nebula) 112 else 96), LinearLayout.LayoutParams.WRAP_CONTENT))
             val bar = slider(max, onChange)
-            row.addView(bar, LinearLayout.LayoutParams(0, dp(40), 1f))
+            row.addView(bar, LinearLayout.LayoutParams(0, dp(if (nebula) 64 else 40), 1f))
             val value = valueText()
             row.addView(value, LinearLayout.LayoutParams(dp(44), LinearLayout.LayoutParams.WRAP_CONTENT))
             return bar to value
@@ -198,11 +230,11 @@ class SoundActivity : BaseActivity() {
             .let { (bar, value) -> subwooferBar = bar; subwooferValue = value }
 
         val row = row(container)
-        row.addView(label(getString(R.string.sound_loudness)), LinearLayout.LayoutParams(dp(96), LinearLayout.LayoutParams.WRAP_CONTENT))
+        row.addView(label(getString(R.string.sound_loudness)), LinearLayout.LayoutParams(dp(if (nebula) 100 else 96), LinearLayout.LayoutParams.WRAP_CONTENT))
         for (level in 0..TopwaySound.LOUDNESS_MAX) {
             val text = if (level == 0) getString(R.string.sound_off) else level.toString()
-            val button = glassButton(text, 15f).apply { setOnClickListener { sound.setLoudness(level) } }
-            row.addView(button, LinearLayout.LayoutParams(0, dp(38), 1f).apply { if (level > 0) leftMargin = dp(6) })
+            val button = glassButton(text, if (nebula) 19f else 15f).apply { setOnClickListener { sound.setLoudness(level) } }
+            row.addView(button, LinearLayout.LayoutParams(0, dp(if (nebula) 64 else 38), 1f).apply { if (level > 0) leftMargin = dp(if (nebula) 10 else 6) })
             loudnessViews.add(button)
         }
     }
@@ -299,7 +331,7 @@ class SoundActivity : BaseActivity() {
         this.text = text
         typeface = UiTheme.font(this@SoundActivity, R.attr.uiFontDisplay)
         isAllCaps = UiTheme.caps(this@SoundActivity)
-        textSize = 16f
+        textSize = if (nebula) 19f else 16f
         setTextColor(UiTheme.color(this@SoundActivity, R.attr.uiTextTitle))
         setShadowLayer(1f, 2f, 2f, UiTheme.color(this@SoundActivity, R.attr.uiShadow))
         includeFontPadding = false
@@ -307,9 +339,9 @@ class SoundActivity : BaseActivity() {
 
     private fun valueText() = TextView(this).apply {
         typeface = UiTheme.font(this@SoundActivity, R.attr.uiFontDigitsBold)
-        textSize = 15f
+        textSize = if (nebula) 19f else 15f
         gravity = Gravity.END
-        setTextColor(UiTheme.color(this@SoundActivity, R.attr.uiTextIce))
+        setTextColor(UiTheme.color(this@SoundActivity, if (nebula) R.attr.nbFg else R.attr.uiTextIce))
         includeFontPadding = false
     }
 
@@ -320,7 +352,8 @@ class SoundActivity : BaseActivity() {
         typeface = UiTheme.font(this@SoundActivity, R.attr.uiFontLabel)
         textSize = size
         isAllCaps = UiTheme.caps(this@SoundActivity)
-        setTextColor(Color.WHITE)
+        if (nebula) setTextColor(androidx.appcompat.content.res.AppCompatResources.getColorStateList(this@SoundActivity, R.color.nb_on_btn))
+        else setTextColor(Color.WHITE)
         isClickable = true
         isFocusable = true
         maxLines = 1
@@ -331,6 +364,10 @@ class SoundActivity : BaseActivity() {
         progressDrawable = UiTheme.drawable(this@SoundActivity, R.attr.uiSeek)
         thumb = UiTheme.drawable(this@SoundActivity, R.attr.uiSeekThumb)
         splitTrack = false
+        if (nebula) {
+            background = null
+            setPadding(dp(SLIDER_INSET), 0, dp(SLIDER_INSET), 0)
+        }
         setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
                 if (fromUser) onChange(progress)

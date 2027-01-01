@@ -17,6 +17,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.widget.ImageViewCompat
 import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.R
+import com.andrerinas.openheadunit.main.nebula.NebulaHome
+import com.andrerinas.openheadunit.main.nebula.NebulaUi
 import com.andrerinas.openheadunit.main.theme.UiTheme
 import com.andrerinas.openheadunit.carplay.CarPlayHomeCard
 import com.andrerinas.openheadunit.carplay.CarPlayLauncher
@@ -59,6 +61,8 @@ class BentoHomeController(
 
     private val context: Context = root.context
     private val component = App.provide(context)
+    /** The Nebula home's own chip and phone tiles (2.8.0); null on the other homes. */
+    private val nebula: NebulaHome? = if (root.findViewById<View>(R.id.nb_tiles) != null) NebulaHome(root) else null
     private val commManager = component.commManager
     private val callBridge = component.topwayCallBridge
     private val music = TopwayMusicBridge(context)
@@ -81,10 +85,13 @@ class BentoHomeController(
     private val musicSource: TextView = root.findViewById(R.id.bento_music_source)
     /** A long title scrolls across the card (marquee); [setTitle] keeps it from restarting on every update. */
     private val musicTitle: TextView = root.findViewById<TextView>(R.id.bento_music_title).apply {
-        // Marquee runs only on a single-line view; single-line drops the theme's capitals, so put them back.
-        setSingleLine(true)
-        isAllCaps = UiTheme.caps(context)
-        isSelected = true
+        // Nebula's title has two lines and stands still; the others scroll a long one.
+        if (root.findViewById<View>(R.id.nb_tiles) == null) {
+            // Marquee runs only on a single-line view; single-line drops the theme's capitals, so put them back.
+            setSingleLine(true)
+            isAllCaps = UiTheme.caps(context)
+            isSelected = true
+        }
     }
     private val musicArtist: TextView = root.findViewById(R.id.bento_music_artist)
     private val musicState: TextView = root.findViewById(R.id.bento_music_state)
@@ -169,7 +176,7 @@ class BentoHomeController(
         root.findViewById<SynthwaveBackdropView>(R.id.bento_call_backdrop)?.fullBlur = true
         // Aurora: no grid panel in Now Playing, and a Sound tile with its own frost.
         root.findViewById<View>(R.id.bento_music_scope)?.let(Synthwave::scope)
-        Synthwave.scope(root.findViewById(R.id.bento_call_scope))
+        if (nebula == null) Synthwave.scope(root.findViewById(R.id.bento_call_scope))
         root.findViewById<View>(R.id.bento_tile_sound)?.let { sound ->
             root.findViewById<SynthwaveBackdropView>(R.id.bento_backdrop)?.frost(sound)
             sound.setOnClickListener { SoundActivity.open(context) }
@@ -192,7 +199,17 @@ class BentoHomeController(
         }
         root.findViewById<View>(R.id.bento_menu_bluetooth).setOnClickListener {
             closeMenu()
-            openTopwayBluetooth(musicPage = false)
+            if (nebula != null) BentoBluetoothActivity.open(context) else openTopwayBluetooth(musicPage = false)
+        }
+        root.findViewById<View>(R.id.nb_play_radio)?.let { play ->
+            play.setOnClickListener {
+                // Without an answer from the tuner its own screen says what is wrong.
+                if (radio.error == null && radio.frequency > 0) {
+                    AppLog.i("BentoHome: radio turned on from the empty Now Playing card")
+                    radio.playInBackground()
+                } else BentoRadioActivity.open(context)
+            }
+            BentoUi.addPressFeedback(play, focusScale = 1.02f)
         }
         root.findViewById<View>(R.id.bento_tile_radio).setOnClickListener { BentoRadioActivity.open(context) }
         root.findViewById<View>(R.id.bento_tile_more).apply {
@@ -268,6 +285,10 @@ class BentoHomeController(
         renderCall()
     }
 
+    private fun renderNebula() {
+        nebula?.render(projecting(), callBridge.isAvailable && callBridge.moduleConnected, radio)
+    }
+
     // --- Top bar menu -------------------------------------------------------------------------
 
     private fun openMenu() {
@@ -299,6 +320,7 @@ class BentoHomeController(
     // --- Radio tile ---------------------------------------------------------------------------
 
     private fun renderRadioTile() {
+        if (nebula != null) { renderNebula(); return }
         val range = radio.range
         radioScale.setTuning(range.min, range.max, range.step, !radio.isFm, radio.frequency)
         radioAm.alpha = if (radio.isFm) DIM_ALPHA else 1f
@@ -347,11 +369,16 @@ class BentoHomeController(
 
     private fun renderMusic() {
         if (projecting()) radioOffFromCard = false
-        musicArtIcon.setImageResource(R.drawable.sw_ic_music)
+        musicArtIcon.setImageResource(icon(R.drawable.sw_ic_music))
         // No chip in the card's corner: the source reads in the centre line (setState).
-        musicChip.visibility = View.GONE
         musicControls.alpha = 1f
         val source = source()
+        musicChip.visibility = if (nebula != null && source != Source.NONE) View.VISIBLE else View.GONE
+        if (nebula != null) {
+            val idle = source == Source.NONE
+            musicControls.visibility = if (idle) View.GONE else View.VISIBLE
+            root.findViewById<View>(R.id.nb_play_radio)?.visibility = if (idle) View.VISIBLE else View.GONE
+        }
         // The card opens a screen of this app: Android Auto, the radio, or (2.6.3) Now Playing for
         // CarPlay and Bluetooth music. With nothing playing it is not pressable; its buttons still work.
         val cardOpens = source != Source.NONE
@@ -366,6 +393,7 @@ class BentoHomeController(
         ImageViewCompat.setImageTintList(playIcon, ColorStateList.valueOf(when {
             // Aurora's play button is a white disc: a dark icon on it, dimmed while the source is off.
             UiTheme.isAurora(context) -> ContextCompat.getColor(context, R.color.au_play_icon)
+            nebula != null -> ContextCompat.getColor(context, R.color.nb_on_blue)
             lit -> UiTheme.color(context, R.attr.uiHighlight)
             else -> ContextCompat.getColor(context, R.color.tv_white)
         }))
@@ -377,7 +405,7 @@ class BentoHomeController(
                 setTitle(AaNowPlaying.title.ifBlank { context.getString(R.string.tv_nothing_playing) })
                 musicArtist.text = AaNowPlaying.artist
                 showArt(AaNowPlaying.albumArt)
-                playIcon.setImageResource(if (AaNowPlaying.isPlaying) R.drawable.sw_ic_pause else R.drawable.sw_ic_play)
+                playIcon.setImageResource(icon(if (AaNowPlaying.isPlaying) R.drawable.sw_ic_pause else R.drawable.sw_ic_play))
                 setState(if (AaNowPlaying.isPlaying) R.string.sw_playing else R.string.sw_paused)
             }
             Source.RADIO -> {
@@ -387,9 +415,9 @@ class BentoHomeController(
                 musicArtist.text = if (radio.isPlaying) radio.stationName.ifBlank { radio.radioText }
                     else context.getString(R.string.tv_radio_off)
                 showArt(null)
-                musicArtIcon.setImageResource(R.drawable.sw_ic_radio)
+                musicArtIcon.setImageResource(icon(R.drawable.sw_ic_radio))
                 // The tuner has no pause, so its one button turns it on and off.
-                playIcon.setImageResource(R.drawable.sw_ic_power)
+                playIcon.setImageResource(icon(R.drawable.sw_ic_power))
                 setState(if (radio.isPlaying) R.string.sw_playing else null)
             }
             Source.CARPLAY -> {
@@ -404,7 +432,7 @@ class BentoHomeController(
                     AppLog.i("BentoHome: CarPlay cover " + (loggedCover?.let { "shown ${it.width}x${it.height}" } ?: "none") +
                         " for track ${loggedTitle?.take(40) ?: "-"} (cover id ${song?.info?.artworkTransferId})")
                 }
-                playIcon.setImageResource(if (song?.playing == true) R.drawable.sw_ic_pause else R.drawable.sw_ic_play)
+                playIcon.setImageResource(icon(if (song?.playing == true) R.drawable.sw_ic_pause else R.drawable.sw_ic_play))
                 setState(when {
                     song == null -> null
                     song.playing -> R.string.sw_playing
@@ -417,15 +445,16 @@ class BentoHomeController(
                 musicArtist.text = songText(music.artist)
                 showArt(null)
                 // The unit reports no play state for Bluetooth audio, so one button does both.
-                playIcon.setImageResource(R.drawable.sw_ic_play_pause)
+                playIcon.setImageResource(icon(R.drawable.sw_ic_play_pause))
                 setState(null)
             }
             Source.NONE -> {
                 sourceLabel = ""
                 setTitle(context.getString(R.string.tv_nothing_playing))
-                musicArtist.setText(R.string.tv_connect_to_play)
+                musicArtist.setText(if (nebula != null) R.string.nb_idle_hint else R.string.tv_connect_to_play)
                 showArt(null)
-                playIcon.setImageResource(R.drawable.sw_ic_play)
+                if (nebula != null) musicArtIcon.setImageResource(R.drawable.nb_clover_waves)
+                playIcon.setImageResource(icon(R.drawable.sw_ic_play))
                 musicControls.alpha = DIM_ALPHA
                 setState(null)
             }
@@ -449,6 +478,9 @@ class BentoHomeController(
 
     /** The source's name, shown by [setState]. */
     private var sourceLabel = ""
+
+    /** The Nebula home's drawing of the same icon. */
+    private fun icon(id: Int): Int = if (nebula != null) NebulaUi.icon(id) else id
 
     private fun setChip(icon: Int, text: String) {
         musicSourceIcon.setImageResource(icon)
@@ -482,7 +514,7 @@ class BentoHomeController(
         progressRow.visibility = View.VISIBLE
         progressBar.progress = ((position * 1000L) / duration).toInt().coerceIn(0, 1000)
         elapsed.text = BentoUi.formatTime(position)
-        remaining.text = "-" + BentoUi.formatTime(duration - position)
+        remaining.text = if (nebula != null) BentoUi.formatTime(duration) else "-" + BentoUi.formatTime(duration - position)
         return playing
     }
 

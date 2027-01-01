@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nebula: no phone -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"><solid android:color="?attr/nbCard" /><corners android:radius="999dp" /></shape>

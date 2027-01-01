@@ -48,6 +48,8 @@ class TunerScaleView @JvmOverloads constructor(
     private var dragging = false
 
     private val glass = UiTheme.isGlass(context)
+    /** Nebula: one band at a time, evenly spaced, with a plain needle (proposals-nebula-apps/radio). */
+    private val nebula = UiTheme.isNebula(context)
     private val box = RectF()
     private val boxFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (glass) 0x33000000 else 0x7312081C }
     private val boxEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -85,7 +87,38 @@ class TunerScaleView @JvmOverloads constructor(
         )
     }
 
+    private fun drawNebula(canvas: Canvas) {
+        val fg = UiTheme.color(context, R.attr.nbFg)
+        val muted = UiTheme.color(context, R.attr.nbMuted)
+        // FM: a tick every 0.5 MHz, a figure every 4; AM: every 20 kHz and 200.
+        val minor = if (am) 20 else 50
+        val major = if (am) 200 else 400
+        text.color = muted
+        text.textSize = 17f * resources.displayMetrics.scaledDensity
+        val base = 56f * density
+        var f = (min + minor - 1) / minor * minor
+        while (f <= max) {
+            val x = xOf(f.toFloat())
+            val big = f % major == 0
+            tick.color = if (big) fg else muted
+            tick.alpha = if (big) 230 else 128
+            val top = (if (big) 6f else 14f) * density
+            val bottom = (if (big) 32f else 26f) * density
+            canvas.drawRoundRect(x - density, top, x + density, bottom, density, density, tick)
+            if (big) {
+                val label = (if (am) f else f / 100).toString()
+                val half = text.measureText(label) / 2f
+                canvas.drawText(label, x.coerceIn(half, width - half) - half, base, text)
+            }
+            f += minor
+        }
+        needle.color = fg
+        val nx = xOf(shown)
+        canvas.drawRoundRect(nx - 3f * density, 0f, nx + 3f * density, 38f * density, 3f * density, 3f * density, needle)
+    }
+
     override fun onDraw(canvas: Canvas) {
+        if (nebula) { drawNebula(canvas); return }
         val w = width.toFloat()
         val h = height.toFloat()
         val radius = 6f * density
@@ -148,6 +181,7 @@ class TunerScaleView @JvmOverloads constructor(
     private fun centres(): FloatArray = if (am) amX else fmX
 
     private fun xOf(frequency: Float): Float {
+        if (nebula) return 10f * density + (frequency - min) / (max - min) * (width - 20f * density)
         val c = centres()
         if (c.last() <= c.first()) return width / 2f
         val n = c.size
@@ -161,6 +195,10 @@ class TunerScaleView @JvmOverloads constructor(
     }
 
     private fun frequencyAt(x: Float): Int {
+        if (nebula) {
+            val at = min + (x - 10f * density) / (width - 20f * density) * (max - min)
+            return (min + ((at - min) / step).roundToInt() * step).coerceIn(min, max)
+        }
         val c = centres()
         val n = c.size
         var i = 0

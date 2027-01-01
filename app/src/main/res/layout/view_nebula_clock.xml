@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nebula: Bluetooth, Wi-Fi and the time, at the right of every inner screen (Synthwave.TopBar keeps them current) -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="wrap_content"
+    android:layout_height="68dp"
+    android:orientation="horizontal"
+    android:baselineAligned="false"
+    android:gravity="center_vertical"
+    android:background="@drawable/nb_pill"
+    android:paddingLeft="24dp"
+    android:paddingRight="24dp"
+    android:layout_marginLeft="12dp">
+    <ImageView
+        android:id="@+id/sw_header_bt"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:importantForAccessibility="no"
+        app:srcCompat="@drawable/nb_ic_bluetooth"
+        app:tint="?attr/nbMuted"
+        android:layout_marginRight="10dp" />
+    <ImageView
+        android:id="@+id/sw_header_wifi"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:importantForAccessibility="no"
+        app:srcCompat="@drawable/nb_ic_wifi"
+        app:tint="?attr/nbMuted"
+        android:layout_marginRight="10dp" />
+    <com.andrerinas.openheadunit.main.nebula.NebulaClockText
+        android:id="@+id/sw_header_clock"
+        style="@style/NbText.Number"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:letterSpacing="-0.03"
+        android:textSize="33sp" />
+</LinearLayout>

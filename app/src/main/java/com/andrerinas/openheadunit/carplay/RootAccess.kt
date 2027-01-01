@@ -209,9 +209,9 @@ object RootAccess {
     }
 
     /** A command as the ADB shell user (2.7.0: the unit's Wi-Fi log); null without an approved local ADB. */
-    fun shellCommand(context: Context, command: String): String? = runCatching {
+    fun shellCommand(context: Context, command: String, timeoutMs: Int = 20_000, mayAsk: Boolean = false): String? = runCatching {
         LocalAdb(AdbKeys.load(context)).use { adb ->
-            if (adb.connect(mayAsk = false) != LocalAdb.Access.READY) null else adb.shell(command, 20_000)
+            if (adb.connect(mayAsk) != LocalAdb.Access.READY) null else adb.shell(command, timeoutMs)
         }
     }.getOrNull()
 

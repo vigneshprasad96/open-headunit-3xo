@@ -234,10 +234,14 @@ class HomeFragment : Fragment() {
                 com.andrerinas.openheadunit.main.theme.UiTheme.AURORA -> R.layout.fragment_home_aurora
                 com.andrerinas.openheadunit.main.theme.UiTheme.SYNTHWAVE -> R.layout.fragment_home_neon
                 com.andrerinas.openheadunit.main.theme.UiTheme.HORIZON -> R.layout.fragment_home_horizon
+                com.andrerinas.openheadunit.main.theme.UiTheme.NEBULA -> R.layout.fragment_home_nebula
                 else -> null
             }
         } else null
         val aurora = themedHome != null
+        // Dusk or day goes into the theme before any view reads it; followLook builds the home again when it changes.
+        builtForNight = if (themedHome == R.layout.fragment_home_nebula)
+            com.andrerinas.openheadunit.main.theme.UiTheme.applyNebula(container.context) else null
         try {
             LayoutInflater.from(container.context).inflate(
                 when {
@@ -319,6 +323,35 @@ class HomeFragment : Fragment() {
                 }
             }
         }
+    }
+
+    /** Nebula: whether the home on screen was built for dusk; null for the other looks. */
+    private var builtForNight: Boolean? = null
+    private var lookWatcher: com.andrerinas.openheadunit.main.horizon.HorizonLook.Watcher? = null
+    private val followLook = Runnable {
+        val night = context?.let { com.andrerinas.openheadunit.main.horizon.HorizonLook.night(it) } ?: return@Runnable
+        val container = view as? FrameLayout ?: return@Runnable
+        if (builtForNight == null || builtForNight == night) return@Runnable
+        AppLog.i("HomeFragment: building the home again for ${if (night) "dusk" else "day"}")
+        container.removeAllViews()
+        inflateHomeContent(container)
+        if (!isResumed) return@Runnable
+        bento?.onResume()
+        applyLayoutSettings(container, App.provide(container.context).settings)
+        updateLauncherViews()
+        renderHome()
+    }
+
+    private fun watchLook(on: Boolean) {
+        view?.removeCallbacks(followLook)
+        lookWatcher?.stop()
+        lookWatcher = null
+        if (!on || builtForNight == null) return
+        lookWatcher = com.andrerinas.openheadunit.main.horizon.HorizonLook.Watcher(requireContext()) {
+            view?.removeCallbacks(followLook)
+            // A short wait: a flicker of the headlights must not rebuild the home twice.
+            view?.postDelayed(followLook, LOOK_SETTLE_MS)
+        }.also { it.start() }
     }
 
     /**
@@ -2483,6 +2516,7 @@ class HomeFragment : Fragment() {
 
     override fun onStart() {
         super.onStart()
+        watchLook(true)
         // A host that is not listening holds an empty widget view, so this runs before the row is
         // built in onResume.
         HomeWidgets.startListening(requireContext())
@@ -2504,6 +2538,7 @@ class HomeFragment : Fragment() {
 
     override fun onStop() {
         super.onStop()
+        watchLook(false)
         HomeWidgets.stopListening()
         mainViewModel.homeShowsBringUp.value = false
         // Started again by the next render, once the home is back on screen.
@@ -3188,6 +3223,7 @@ class HomeFragment : Fragment() {
     }
 
     companion object {
+        private const val LOOK_SETTLE_MS = 1_500L
         private const val STATE_PENDING_WIDGET_ID = "home_pending_widget_id"
         private const val STATE_PENDING_WIDGET_PAGE = "home_pending_widget_page"
         private const val UNAVAILABLE_FAVORITE_ALPHA = 0.45f

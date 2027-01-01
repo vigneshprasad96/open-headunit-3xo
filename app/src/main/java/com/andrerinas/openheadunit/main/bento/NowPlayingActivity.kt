@@ -1,5 +1,6 @@
 package com.andrerinas.openheadunit.main.bento
 
+import com.andrerinas.openheadunit.main.nebula.NebulaUi
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -40,6 +41,9 @@ class NowPlayingActivity : BaseActivity() {
         }
     }
 
+
+    override val lookChange get() = LookChange.LIVE
+    private var nebula = false
     private val main = Handler(Looper.getMainLooper())
     private lateinit var topBar: Synthwave.TopBar
     private lateinit var ambient: ImageView
@@ -78,7 +82,7 @@ class NowPlayingActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_bento_now_playing)
+        nebula = setLookContentView(R.layout.activity_nebula_now_playing, R.layout.activity_bento_now_playing)
         findViewById<TextView>(R.id.sw_header_title).setText(R.string.np_header)
         topBar = Synthwave.TopBar(
             clock = findViewById(R.id.sw_header_clock),
@@ -100,6 +104,7 @@ class NowPlayingActivity : BaseActivity() {
         remaining = findViewById(R.id.np_remaining)
         playIcon = findViewById(R.id.np_play_icon)
         openCarPlay = findViewById(R.id.np_open)
+        if (nebula) NebulaUi.round(art, 34f)
 
         findViewById<View>(R.id.bento_back).setOnClickListener { finish() }
         findViewById<View>(R.id.np_prev).setOnClickListener { press(-1) }
@@ -177,7 +182,8 @@ class NowPlayingActivity : BaseActivity() {
         val app = info?.sourceApp?.trim()?.takeIf { it.isNotEmpty() && !it.contains('.') }
         setSource(listOfNotNull(app, getString(R.string.tv_source_carplay),
             now?.let { getString(if (it.playing) R.string.sw_playing else R.string.sw_paused).removePrefix("● ") }))
-        playIcon.setImageResource(if (now?.playing == true) R.drawable.sw_ic_pause else R.drawable.sw_ic_play)
+        setPlayIcon(if (now?.playing == true) R.drawable.sw_ic_pause else R.drawable.sw_ic_play)
+        findViewById<View>(R.id.nb_np_hint)?.visibility = View.GONE
         openCarPlay.visibility = View.VISIBLE
     }
 
@@ -189,7 +195,12 @@ class NowPlayingActivity : BaseActivity() {
         showArt(null)
         setSource(listOf(getString(R.string.tv_source_bt)))
         // The unit reports no play state for Bluetooth audio, so one button does both.
-        playIcon.setImageResource(R.drawable.sw_ic_play_pause)
+        setPlayIcon(R.drawable.sw_ic_play_pause)
+        findViewById<TextView>(R.id.nb_np_hint)?.apply {
+            val on = App.provide(this@NowPlayingActivity).topwayCallBridge.moduleConnected
+            setText(if (on) R.string.nb_bluetooth_music else R.string.nb_connect_for_music)
+            visibility = View.VISIBLE
+        }
         openCarPlay.visibility = View.GONE
     }
 
@@ -199,15 +210,17 @@ class NowPlayingActivity : BaseActivity() {
         val duration = now?.durationMillis
         val position = now?.elapsedMillis(SystemClock.elapsedRealtime())
         if (duration == null || position == null) {
-            progressRow.visibility = View.INVISIBLE
+            progressRow.visibility = if (nebula) View.GONE else View.INVISIBLE
             return false
         }
         progressRow.visibility = View.VISIBLE
         progress.progress = ((position * 1000L) / duration).toInt().coerceIn(0, 1000)
         elapsed.text = BentoUi.formatTime(position)
-        remaining.text = "-" + BentoUi.formatTime(duration - position)
+        remaining.text = if (nebula) BentoUi.formatTime(duration) else "-" + BentoUi.formatTime(duration - position)
         return now.playing
     }
+
+    private fun setPlayIcon(id: Int) = playIcon.setImageResource(if (nebula) NebulaUi.icon(id) else id)
 
     /** Sets the title only when it changed: setting it again sends a scrolling title back to the start. */
     private fun setTitle(text: String) {
@@ -221,7 +234,7 @@ class NowPlayingActivity : BaseActivity() {
     }
 
     private fun setSource(parts: List<String>) {
-        source.text = "● " + parts.filter { it.isNotBlank() }.joinToString(" · ")
+        source.text = (if (nebula) "" else "● ") + parts.filter { it.isNotBlank() }.joinToString(" · ")
     }
 
     private fun showArt(bitmap: Bitmap?) {

@@ -1,0 +1,287 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nebula: the car's radio (proposals-nebula-apps/radio). BentoRadioActivity drives the same ids as the other look's. -->
+<com.andrerinas.openheadunit.main.nebula.NebulaRootView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingLeft="28dp"
+        android:paddingTop="20dp"
+        android:paddingRight="28dp"
+        android:paddingBottom="24dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="68dp"
+            android:orientation="horizontal"
+            android:baselineAligned="false"
+            android:gravity="center_vertical">
+            <include layout="@layout/view_nebula_back" />
+            <TextView
+                android:id="@+id/sw_header_title"
+                style="@style/NbText.Title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:textSize="31sp"
+                android:layout_weight="1"
+                android:layout_marginLeft="20dp"
+                android:letterSpacing="-0.025"
+                android:maxLines="1"
+                android:ellipsize="end" />
+            <include layout="@layout/view_nebula_clock" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:orientation="horizontal"
+            android:baselineAligned="false"
+            android:layout_weight="1"
+            android:layout_marginTop="16dp">
+            <LinearLayout
+                android:id="@+id/radio_tuner_card"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:background="@drawable/nb_card_34"
+                android:padding="22dp"
+                android:layout_weight="1.62">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:baselineAligned="false"
+                    android:gravity="center_vertical">
+                    <FrameLayout
+                        android:id="@+id/radio_seek_down"
+                        android:layout_width="92dp"
+                        android:layout_height="88dp"
+                        android:background="@drawable/nb_btn"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:contentDescription="@string/bento_radio_seek_down">
+                        <ImageView
+                            android:layout_width="30dp"
+                            android:layout_height="30dp"
+                            android:importantForAccessibility="no"
+                            app:srcCompat="@drawable/nb_ic_prev"
+                            app:tint="?attr/nbFg"
+                            android:layout_gravity="center" />
+                    </FrameLayout>
+                    <LinearLayout
+                        android:id="@+id/radio_tuner"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:layout_weight="1"
+                        android:gravity="center_horizontal">
+                        <TextView
+                            android:id="@+id/radio_frequency"
+                            style="@style/NbText.Number"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textSize="100sp"
+                            android:letterSpacing="-0.05"
+                            android:maxLines="1" />
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:baselineAligned="false"
+                            android:gravity="center_vertical"
+                            android:layout_marginTop="2dp">
+                            <TextView
+                                android:id="@+id/radio_unit"
+                                style="@style/NbText.Sub"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content" />
+                            <TextView
+                                android:id="@+id/radio_station"
+                                style="@style/NbText"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textSize="18sp"
+                                android:layout_marginLeft="12dp"
+                                android:maxLines="1"
+                                android:ellipsize="end"
+                                android:maxWidth="200dp" />
+                            <TextView
+                                android:id="@+id/radio_text"
+                                style="@style/NbText.Sub"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginLeft="12dp"
+                                android:singleLine="true"
+                                android:ellipsize="marquee"
+                                android:marqueeRepeatLimit="marquee_forever"
+                                android:maxWidth="220dp" />
+                        </LinearLayout>
+                    </LinearLayout>
+                    <FrameLayout
+                        android:id="@+id/radio_seek_up"
+                        android:layout_width="92dp"
+                        android:layout_height="88dp"
+                        android:background="@drawable/nb_btn"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:contentDescription="@string/bento_radio_seek_up">
+                        <ImageView
+                            android:layout_width="30dp"
+                            android:layout_height="30dp"
+                            android:importantForAccessibility="no"
+                            app:srcCompat="@drawable/nb_ic_next"
+                            app:tint="?attr/nbFg"
+                            android:layout_gravity="center" />
+                    </FrameLayout>
+                </LinearLayout>
+                <View
+                    android:layout_width="1dp"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
+                <com.andrerinas.openheadunit.main.synthwave.TunerScaleView
+                    android:id="@+id/radio_dial"
+                    android:layout_width="match_parent"
+                    android:layout_height="64dp" />
+                <View
+                    android:layout_width="1dp"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="68dp"
+                    android:orientation="horizontal"
+                    android:baselineAligned="false"
+                    android:gravity="center_vertical">
+                    <TextView
+                        android:id="@+id/radio_band_fm"
+                        style="@style/NbButton"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:text="@string/bento_radio_fm"
+                        android:layout_weight="1" />
+                    <TextView
+                        android:id="@+id/radio_band_am"
+                        style="@style/NbButton"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:text="@string/bento_radio_am"
+                        android:layout_weight="1"
+                        android:layout_marginLeft="12dp" />
+                    <TextView
+                        android:id="@+id/radio_scan"
+                        style="@style/NbButton"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:text="@string/bento_radio_scan"
+                        android:layout_weight="1.3"
+                        android:layout_marginLeft="12dp" />
+                    <FrameLayout
+                        android:id="@+id/radio_power"
+                        android:layout_width="84dp"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/nb_btn"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:contentDescription="@string/tv_radio_power"
+                        android:layout_marginLeft="12dp">
+                        <ImageView
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:importantForAccessibility="no"
+                            app:srcCompat="@drawable/nb_ic_power"
+                            app:tint="@color/nb_on_btn"
+                            android:layout_gravity="center"
+                            android:duplicateParentState="true" />
+                    </FrameLayout>
+                </LinearLayout>
+                <TextView
+                    android:id="@+id/radio_kicker"
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:visibility="gone" />
+            </LinearLayout>
+            <LinearLayout
+                android:id="@+id/radio_presets_card"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:background="@drawable/nb_card_34"
+                android:padding="22dp"
+                android:layout_weight="1"
+                android:layout_marginLeft="16dp">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:baselineAligned="false"
+                    android:gravity="center_vertical">
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:layout_weight="1">
+                        <TextView
+                            style="@style/NbText.Title"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/sw_presets" />
+                        <TextView
+                            style="@style/NbText.Sub"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/sw_hold_to_save"
+                            android:textSize="17sp"
+                            android:layout_marginTop="3dp" />
+                    </LinearLayout>
+                    <FrameLayout
+                        android:id="@+id/radio_page_prev"
+                        android:layout_width="64dp"
+                        android:layout_height="64dp"
+                        android:background="@drawable/nb_btn"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:contentDescription="@string/bento_radio_page_prev">
+                        <ImageView
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:importantForAccessibility="no"
+                            app:srcCompat="@drawable/nb_ic_back"
+                            app:tint="?attr/nbFg"
+                            android:layout_gravity="center" />
+                    </FrameLayout>
+                    <TextView
+                        android:id="@+id/radio_page"
+                        style="@style/NbText.Number"
+                        android:layout_width="56dp"
+                        android:layout_height="wrap_content"
+                        android:gravity="center" />
+                    <FrameLayout
+                        android:id="@+id/radio_page_next"
+                        android:layout_width="64dp"
+                        android:layout_height="64dp"
+                        android:background="@drawable/nb_btn"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:contentDescription="@string/bento_radio_page_next">
+                        <ImageView
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:importantForAccessibility="no"
+                            app:srcCompat="@drawable/nb_ic_forward"
+                            app:tint="?attr/nbFg"
+                            android:layout_gravity="center" />
+                    </FrameLayout>
+                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/radio_presets"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:orientation="vertical"
+                    android:layout_weight="1"
+                    android:layout_marginTop="14dp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</com.andrerinas.openheadunit.main.nebula.NebulaRootView>

@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Nebula (2.8.0): the fused Ribbon and Bento home and its inner screens, approved 1 Jan 2027. Two palettes,
+    dusk (headlights on) and day; UiTheme.overlayFor picks one. Blue is only for the large phone card and
+    Play; a chosen option is plain white at dusk and near-black by day; green means connected or learned;
+    amber means waiting.
+-->
+<resources>
+    <color name="nb_dusk_bg">#101114</color>
+    <color name="nb_dusk_card">#1B1C20</color>
+    <color name="nb_dusk_btn">#282A31</color>
+    <color name="nb_dusk_chip">#272930</color>
+    <color name="nb_dusk_fg">#F2F3F5</color>
+    <color name="nb_dusk_muted">#A9ADB6</color>
+    <color name="nb_dusk_track">#32353E</color>
+    <color name="nb_dusk_fill">#E4E6EB</color>
+    <color name="nb_dusk_blue">#1E4A8E</color>
+    <color name="nb_dusk_sel">#F2F3F5</color>
+    <color name="nb_dusk_on_sel">#15171A</color>
+    <color name="nb_dusk_ok_bg">#1B3427</color>
+    <color name="nb_dusk_ok">#A7EBC0</color>
+    <color name="nb_dusk_wait">#F2BE7E</color>
+    <color name="nb_dusk_wait_bg">#4A3118</color>
+    <color name="nb_dusk_press">#24FFFFFF</color>
+
+    <color name="nb_day_bg">#ECEEEF</color>
+    <color name="nb_day_card">#F8F9FA</color>
+    <color name="nb_day_btn">#E2E5EA</color>
+    <color name="nb_day_chip">#E1E4E8</color>
+    <color name="nb_day_fg">#15171A</color>
+    <color name="nb_day_muted">#555A63</color>
+    <color name="nb_day_track">#D5D9DF</color>
+    <color name="nb_day_fill">#282B31</color>
+    <color name="nb_day_blue">#193D75</color>
+    <color name="nb_day_sel">#202329</color>
+    <color name="nb_day_on_sel">#F8F9FA</color>
+    <color name="nb_day_ok_bg">#D2EBD9</color>
+    <color name="nb_day_ok">#134A2B</color>
+    <color name="nb_day_wait">#7A4300</color>
+    <color name="nb_day_wait_bg">#F6DDBD</color>
+    <color name="nb_day_press">#1F000000</color>
+
+    <!-- On the blue card, in both -->
+    <color name="nb_on_blue">#F5F8FF</color>
+    <color name="nb_on_blue_soft">#E0F5F8FF</color>
+    <color name="nb_glass">#29F5F8FF</color>
+    <!-- The call card: the same dark card day and night -->
+    <color name="nb_call_card">#1C1E22</color>
+    <color name="nb_call_scrim">#C708090C</color>
+    <color name="nb_avatar">#2E3038</color>
+    <color name="nb_hang_up">#4F2024</color>
+    <color name="nb_on_hang_up">#FFD7DA</color>
+    <color name="nb_answer">#246E42</color>
+    <color name="nb_on_answer">#F2FFF7</color>
+
+    <attr name="nbBg" format="color" />             <!-- the page -->
+    <attr name="nbCard" format="color" />           <!-- cards and pills -->
+    <attr name="nbBtn" format="color" />            <!-- buttons and icon squares in a card -->
+    <attr name="nbChip" format="color" />           <!-- small labels -->
+    <attr name="nbFg" format="color" />             <!-- text and icons -->
+    <attr name="nbMuted" format="color" />          <!-- secondary text -->
+    <attr name="nbTrack" format="color" />          <!-- the empty part of a slider -->
+    <attr name="nbFill" format="color" />           <!-- the filled part -->
+    <attr name="nbBlue" format="color" />           <!-- only the large phone card and Play -->
+    <attr name="nbSel" format="color" />            <!-- the chosen option -->
+    <attr name="nbOnSel" format="color" />          <!-- text on it -->
+    <attr name="nbOkBg" format="color" />           <!-- connected, learned -->
+    <attr name="nbOk" format="color" />             <!-- text on it -->
+    <attr name="nbWait" format="color" />           <!-- waiting, stuck -->
+    <attr name="nbWaitBg" format="color" />         <!-- behind it -->
+    <attr name="nbPress" format="color" />          <!-- a finger on it -->
+    <attr name="nbGlass" format="color" />          <!-- squares and circles on the blue card -->
+
+    <style name="NbText">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:fontFamily">@font/inter_semibold</item>
+        <item name="android:textColor">?attr/nbFg</item>
+        <item name="android:textSize">20sp</item>
+    </style>
+    <!-- A card's own heading -->
+    <style name="NbText.Title">
+        <item name="android:fontFamily">@font/inter_bold</item>
+        <item name="android:textSize">22sp</item>
+        <item name="android:letterSpacing">-0.015</item>
+    </style>
+    <style name="NbText.Sub">
+        <item name="android:fontFamily">@font/inter_medium</item>
+        <item name="android:textColor">?attr/nbMuted</item>
+        <item name="android:textSize">18sp</item>
+    </style>
+    <style name="NbText.Number">
+        <item name="android:fontFamily">@font/inter_bold</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+    </style>
+    <!-- A button in a card: text on its own shape, turned over when it is the chosen one -->
+    <style name="NbButton" parent="NbText">
+        <item name="android:gravity">center</item>
+        <item name="android:background">@drawable/nb_btn</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/nb_on_btn</item>
+    </style>
+    <!-- A pill on the page: back, clock, Apps, Settings -->
+    <style name="NbPill" parent="NbButton">
+        <item name="android:layout_height">68dp</item>
+        <item name="android:background">@drawable/nb_pill</item>
+        <item name="android:paddingLeft">24dp</item>
+        <item name="android:paddingRight">24dp</item>
+    </style>
+    <style name="NbBadge" parent="NbText">
+        <item name="android:background">@drawable/nb_chip</item>
+        <item name="android:fontFamily">@font/inter_bold</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:letterSpacing">0.04</item>
+        <item name="android:paddingLeft">15dp</item>
+        <item name="android:paddingRight">15dp</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:paddingBottom">6dp</item>
+        <item name="android:maxLines">1</item>
+    </style>
+    <style name="NbProgressBar" parent="android:Widget.ProgressBar.Horizontal">
+        <item name="android:progressDrawable">@drawable/nb_progress</item>
+        <item name="android:minHeight">18dp</item>
+        <item name="android:maxHeight">18dp</item>
+    </style>
+    <style name="NbMenuItem">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">72dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingLeft">18dp</item>
+        <item name="android:paddingRight">18dp</item>
+        <item name="android:background">@drawable/nb_menu_item</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <!-- The dusk palette, and every shared attribute the other screens and overlays read -->
+    <style name="UiTheme.Nebula">
+        <item name="nbBg">@color/nb_dusk_bg</item>
+        <item name="nbCard">@color/nb_dusk_card</item>
+        <item name="nbBtn">@color/nb_dusk_btn</item>
+        <item name="nbChip">@color/nb_dusk_chip</item>
+        <item name="nbFg">@color/nb_dusk_fg</item>
+        <item name="nbMuted">@color/nb_dusk_muted</item>
+        <item name="nbTrack">@color/nb_dusk_track</item>
+        <item name="nbFill">@color/nb_dusk_fill</item>
+        <item name="nbBlue">@color/nb_dusk_blue</item>
+        <item name="nbSel">@color/nb_dusk_sel</item>
+        <item name="nbOnSel">@color/nb_dusk_on_sel</item>
+        <item name="nbOkBg">@color/nb_dusk_ok_bg</item>
+        <item name="nbOk">@color/nb_dusk_ok</item>
+        <item name="nbWait">@color/nb_dusk_wait</item>
+        <item name="nbWaitBg">@color/nb_dusk_wait_bg</item>
+        <item name="nbPress">@color/nb_dusk_press</item>
+        <item name="nbGlass">@color/nb_glass</item>
+        <item name="uiAccent">?attr/nbFg</item>
+        <item name="uiLive">?attr/nbOk</item>
+        <item name="uiHighlight">?attr/nbFg</item>
+        <item name="uiTextTitle">?attr/nbFg</item>
+        <item name="uiTextDate">?attr/nbMuted</item>
+        <item name="uiTextSoft">?attr/nbMuted</item>
+        <item name="uiTextIce">?attr/nbMuted</item>
+        <item name="uiIconIdle">?attr/nbFg</item>
+        <item name="uiScale">?attr/nbMuted</item>
+        <item name="uiScrim">@color/nb_call_scrim</item>
+        <item name="uiDivider">?attr/nbTrack</item>
+        <item name="uiShadow">#00000000</item>
+        <item name="uiHighlightGlow">#00000000</item>
+        <item name="uiFontDisplay">@font/inter_bold</item>
+        <item name="uiFontLabel">@font/inter_semibold</item>
+        <item name="uiFontDigits">@font/inter_bold</item>
+        <item name="uiFontDigitsBold">@font/inter_bold</item>
+        <item name="uiFontDigitsMedium">@font/inter_semibold</item>
+        <item name="uiCaps">false</item>
+        <item name="uiTrackingWide">0</item>
+        <item name="uiTracking">0</item>
+        <item name="uiTrackingTight">-0.01</item>
+        <item name="uiCardRadius">34dp</item>
+        <item name="uiCardBg">@drawable/nb_card_32</item>
+        <item name="uiCardPress">@drawable/nb_press_32</item>
+        <item name="uiCardAltBg">@drawable/nb_card_32</item>
+        <item name="uiCardLiveBg">@drawable/nb_card_32</item>
+        <item name="uiBtnBg">@drawable/nb_btn</item>
+        <item name="uiChipBg">@drawable/nb_chip</item>
+        <item name="uiChipAccentBg">@drawable/nb_chip_ok</item>
+        <item name="uiDotTile">@drawable/nb_icon_box</item>
+        <item name="uiBadgeBg">@drawable/nb_chip</item>
+        <item name="uiHomePillBg">@drawable/nb_pill</item>
+        <item name="uiMenuBg">@drawable/nb_menu</item>
+        <item name="uiMenuBtnBg">@drawable/nb_pill</item>
+        <item name="uiProgress">@drawable/nb_progress</item>
+        <item name="uiAvatarRing">@drawable/nb_avatar_ring</item>
+        <item name="uiAvatarBg">@drawable/nb_avatar</item>
+        <item name="uiAlbumBg">@drawable/nb_icon_box</item>
+        <item name="uiAnswerBg">@drawable/nb_answer</item>
+        <item name="uiDeclineBg">@drawable/nb_hang_up</item>
+        <item name="uiLogoGlow">@drawable/nb_icon_box</item>
+        <item name="uiStatusDot">@drawable/nb_dot</item>
+        <item name="uiWaveform">@drawable/nb_clover_waves</item>
+        <item name="uiSeek">@drawable/nb_seek</item>
+        <item name="uiSeekThumb">@drawable/nb_seek_thumb</item>
+        <item name="uiHomeButtonBg">@drawable/nb_call_card</item>
+    </style>
+
+    <style name="UiTheme.Nebula.Day">
+        <item name="nbBg">@color/nb_day_bg</item>
+        <item name="nbCard">@color/nb_day_card</item>
+        <item name="nbBtn">@color/nb_day_btn</item>
+        <item name="nbChip">@color/nb_day_chip</item>
+        <item name="nbFg">@color/nb_day_fg</item>
+        <item name="nbMuted">@color/nb_day_muted</item>
+        <item name="nbTrack">@color/nb_day_track</item>
+        <item name="nbFill">@color/nb_day_fill</item>
+        <item name="nbBlue">@color/nb_day_blue</item>
+        <item name="nbSel">@color/nb_day_sel</item>
+        <item name="nbOnSel">@color/nb_day_on_sel</item>
+        <item name="nbOkBg">@color/nb_day_ok_bg</item>
+        <item name="nbOk">@color/nb_day_ok</item>
+        <item name="nbWait">@color/nb_day_wait</item>
+        <item name="nbWaitBg">@color/nb_day_wait_bg</item>
+        <item name="nbPress">@color/nb_day_press</item>
+    </style>
+</resources>

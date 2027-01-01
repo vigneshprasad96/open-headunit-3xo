@@ -36,9 +36,9 @@ object CarPlayScreenDecor {
         homeButton?.get()?.let { showHomeButton(it) }
     }
 
-    /** Not over the Horizon connecting screen, which has a Home button of its own (2.7.3). */
+    /** Not over this app's own connecting screen, which has a Home button of its own. */
     private fun showHomeButton(button: View) {
-        button.visibility = if (projecting || UiTheme.current(button.context) == UiTheme.HORIZON) View.GONE else View.VISIBLE
+        button.visibility = if (projecting || ConnectingScreen.isFor(button.context)) View.GONE else View.VISIBLE
     }
 
     /**

@@ -33,6 +33,9 @@ class MoreAppsActivity : BaseActivity() {
         }
     }
 
+
+    override val lookChange get() = LookChange.LIVE
+    private var nebula = false
     private lateinit var topBar: Synthwave.TopBar
     private val main = Handler(Looper.getMainLooper())
     private val clockTick = object : Runnable {
@@ -44,8 +47,8 @@ class MoreAppsActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_more_apps)
-        findViewById<TextView>(R.id.sw_header_title).setText(R.string.sw_more_apps)
+        nebula = setLookContentView(R.layout.activity_nebula_apps, R.layout.activity_more_apps)
+        findViewById<TextView>(R.id.sw_header_title).setText(if (nebula) R.string.nb_apps else R.string.sw_more_apps)
         topBar = Synthwave.TopBar(
             clock = findViewById(R.id.sw_header_clock),
             date = null,
@@ -55,7 +58,8 @@ class MoreAppsActivity : BaseActivity() {
         findViewById<View>(R.id.bento_back).setOnClickListener { finish() }
 
         val tiles = listOf(
-            R.id.sw_app_bluetooth to { openBluetooth() },
+            // Nebula has a Bluetooth screen of this app's; its rows open TopWay's pages.
+            R.id.sw_app_bluetooth to { if (nebula) BentoBluetoothActivity.open(this) else openBluetooth() },
             R.id.sw_app_music to { openPackage("com.tw.music", R.string.sw_app_music) },
             R.id.sw_app_video to { openPackage("com.tw.video", R.string.sw_app_video) },
             // The car's sound in this app (presets, bands, balance, subwoofer); hold for TopWay's own EQ.
@@ -65,12 +69,12 @@ class MoreAppsActivity : BaseActivity() {
             R.id.sw_app_settings to { launch(Intent(android.provider.Settings.ACTION_SETTINGS), R.string.sw_app_settings) },
             R.id.sw_app_radio to { BentoRadioActivity.open(this) },
         )
-        val backdrop = findViewById<SynthwaveBackdropView>(R.id.sw_backdrop)
+        val backdrop: SynthwaveBackdropView? = findViewById(R.id.sw_backdrop)
         tiles.forEach { (id, action) ->
             val tile = findViewById<View>(id)
             tile.setOnClickListener { action() }
             BentoUi.addPressFeedback(tile, focusScale = 1.02f)
-            backdrop.frost(tile)
+            backdrop?.frost(tile)
         }
         BentoUi.addPressFeedback(findViewById(R.id.bento_back))
         findViewById<View>(R.id.sw_app_eq).setOnLongClickListener {

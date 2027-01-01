@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nebula icon: a connecting step's badge -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="44dp" android:height="44dp" android:viewportWidth="120" android:viewportHeight="120">
+    <path android:pathData="M54.0,10.0Q60.0,5.0 66.0,10.0Q72.0,15.1 79.8,13.7Q87.5,12.4 90.2,19.7Q92.9,27.1 100.3,29.8Q107.6,32.5 106.3,40.2Q104.9,48.0 110.0,54.0Q115.0,60.0 110.0,66.0Q104.9,72.0 106.3,79.8Q107.6,87.5 100.3,90.2Q92.9,92.9 90.2,100.3Q87.5,107.6 79.8,106.3Q72.0,104.9 66.0,110.0Q60.0,115.0 54.0,110.0Q48.0,104.9 40.2,106.3Q32.5,107.6 29.8,100.3Q27.1,92.9 19.7,90.2Q12.4,87.5 13.7,79.8Q15.1,72.0 10.0,66.0Q5.0,60.0 10.0,54.0Q15.1,48.0 13.7,40.2Q12.4,32.5 19.7,29.8Q27.1,27.1 29.8,19.7Q32.5,12.4 40.2,13.7Q48.0,15.1 54.0,10.0z" android:fillColor="#FFFFFFFF" />
+</vector>

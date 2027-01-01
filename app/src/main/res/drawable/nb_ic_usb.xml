@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nebula icon: USB -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M12,20V5M9.4,7.4L12,4.4L14.6,7.4M12,16.5L7,13.5V10.8M12,14L17,11.4V9" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.1" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M10.1,20a1.9,1.9 0 1,0 3.8,0a1.9,1.9 0 1,0 -3.8,0z" android:fillColor="#FFFFFFFF" />
+    <path android:pathData="M5.4,9.8a1.6,1.6 0 1,0 3.2,0a1.6,1.6 0 1,0 -3.2,0z" android:fillColor="#FFFFFFFF" />
+    <path android:pathData="M15.9,6.2h2.2a0.4,0.4 0 0,1 0.4,0.4v2.2a0.4,0.4 0 0,1 -0.4,0.4h-2.2a0.4,0.4 0 0,1 -0.4,-0.4v-2.2a0.4,0.4 0 0,1 0.4,-0.4z" android:fillColor="#FFFFFFFF" />
+</vector>

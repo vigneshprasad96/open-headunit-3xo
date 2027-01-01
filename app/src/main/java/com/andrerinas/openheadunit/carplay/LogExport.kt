@@ -35,7 +35,9 @@ object LogExport {
 
     data class Result(val where: String, val onUsb: Boolean, val bytes: Long)
 
-    private val UNIT_APPS = listOf("com.tw.core", "com.tw.coreservice", "com.tw.radio")
+    private val UNIT_APPS = listOf("com.tw.core", "com.tw.coreservice", "com.tw.radio",
+        // 2.8.0: to draw matching skins for them (UnitSkins).
+        "com.tw.music", "com.tw.video", "com.tw.tv", "com.tw.eq", "com.tw.bt")
     private const val MAX_APP_BYTES = 30L * 1024 * 1024
     internal const val LAST_ENTRY = "info.txt"
     private val MOUNT_ROOTS = listOf("/storage", "/mnt/media_rw", "/mnt", "/mnt/usb_storage", "/storage/usb")

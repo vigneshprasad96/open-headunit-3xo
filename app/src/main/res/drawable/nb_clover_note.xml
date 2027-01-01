@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nebula icon: the clover's note -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="120dp" android:height="120dp" android:viewportWidth="120" android:viewportHeight="120">
+    <path android:pathData="M53,74V46.5L75,41.5V69" android:strokeColor="#FFFFFFFF" android:strokeWidth="5.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M39.5,74.5a7,7 0 1,0 14,0a7,7 0 1,0 -14,0z" android:fillColor="#FFFFFFFF" />
+    <path android:pathData="M61.5,69.5a7,7 0 1,0 14,0a7,7 0 1,0 -14,0z" android:fillColor="#FFFFFFFF" />
+</vector>

@@ -19,8 +19,8 @@ import java.lang.reflect.Method
  * the learning ids and writes exactly the commands the stock learning app sends.
  *
  * Crash guard. TWUtil is native code on firmware we cannot test against. A marker is committed to
- * disk before the native open; if the process dies before it is cleared, the next [open] of that
- * channel refuses until the app is updated, so a bad unit costs one crash rather than a loop.
+ * disk before the native open; if the process dies before it is cleared twice in a row, that channel
+ * stays off until the app is updated, so a bad unit costs two crashes rather than a loop ([OpenGuard]).
  */
 class TwUtilChannel(
     private val name: String,
@@ -136,6 +136,43 @@ class TwUtilChannel(
         }
     }
 
+    /**
+     * Remembers, across a process that died, that an open of channel [name] was under way.
+     *
+     * 2.8.0: one unfinished open no longer switches the channel off. In the car the radio's channel was
+     * off for two whole versions (27 and 31 December 2026) after it had opened without trouble many times;
+     * the power going while it opens leaves the same mark as a crash does. Two in a row do switch it off.
+     */
+    internal class OpenGuard(private val prefs: android.content.SharedPreferences, private val name: String, private val version: Long) {
+        private val openingKey = "opening_$name"
+        private val disabledKey = "disabled_for_version_$name"
+        private val unfinishedKey = "unfinished_$name"
+
+        /** Why the channel may not be opened now, or null when it may. */
+        fun refusal(): String? {
+            if (prefs.getBoolean(openingKey, false)) {
+                val times = prefs.getInt(unfinishedKey, 0) + 1
+                if (times >= UNFINISHED_LIMIT) {
+                    prefs.edit().putBoolean(openingKey, false).putInt(unfinishedKey, 0).putLong(disabledKey, version).commit()
+                    return "off - the app stopped while opening it, $times times in a row; reinstall or update to retry"
+                }
+                AppLog.w("TwUtilChannel[$name]: the app stopped while opening it last time (a crash, or the power went); trying again")
+                prefs.edit().putBoolean(openingKey, false).putInt(unfinishedKey, times).commit()
+            }
+            if (prefs.getLong(disabledKey, -1L) == version) {
+                return "off - opening it crashed this version of the app earlier; reinstall or update to retry"
+            }
+            return null
+        }
+
+        /** On disk before the native call that might take the process down with it. */
+        fun opening() { prefs.edit().putBoolean(openingKey, true).commit() }
+
+        fun finished() { prefs.edit().putBoolean(openingKey, false).putInt(unfinishedKey, 0).commit() }
+
+        companion object { const val UNFINISHED_LIMIT = 2 }
+    }
+
     /** Receives every message on the channel's ids, on the channel's own thread. */
     fun interface Listener {
         fun onMessage(what: Int, arg1: Int, arg2: Int, obj: Any?)
@@ -157,17 +194,8 @@ class TwUtilChannel(
         val cls = twUtilClass ?: return "not a TopWay unit (no $CLASS_NAME)"
         val app = context.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val openingKey = "opening_$name"
-        val disabledKey = "disabled_for_version_$name"
-        val version = appVersion(app)
-
-        if (prefs.getBoolean(openingKey, false)) {
-            prefs.edit().putBoolean(openingKey, false).putLong(disabledKey, version).commit()
-            return "off - opening it crashed the app last time; reinstall or update to retry"
-        }
-        if (prefs.getLong(disabledKey, -1L) == version) {
-            return "off - opening it crashed this version of the app earlier; reinstall or update to retry"
-        }
+        val guard = OpenGuard(prefs, name, appVersion(app))
+        guard.refusal()?.let { return it }
 
         exemptTopwayClasses()
         logApiOnce(cls)
@@ -186,7 +214,7 @@ class TwUtilChannel(
 
         // Committed, not applied: the marker has to be on disk before the native call that might
         // take the process down with it.
-        prefs.edit().putBoolean(openingKey, true).commit()
+        guard.opening()
         try {
             val instance = newInstance(cls)
             val result = if (baud != null) {
@@ -212,7 +240,7 @@ class TwUtilChannel(
             stopThread()
             return "failed - ${cause.javaClass.simpleName}: ${cause.message}"
         } finally {
-            prefs.edit().putBoolean(openingKey, false).apply()
+            guard.finished()
         }
     }
 

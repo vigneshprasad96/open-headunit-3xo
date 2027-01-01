@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nebula: a switch's knob -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android"><item android:state_checked="true"><layer-list><item android:top="5dp" android:left="5dp" android:right="5dp" android:bottom="5dp"><shape android:shape="oval"><solid android:color="?attr/nbOnSel" /><size android:width="30dp" android:height="30dp" /></shape></item></layer-list></item><item><layer-list><item android:top="5dp" android:left="5dp" android:right="5dp" android:bottom="5dp"><shape android:shape="oval"><solid android:color="?attr/nbMuted" /><size android:width="30dp" android:height="30dp" /></shape></item></layer-list></item></selector>

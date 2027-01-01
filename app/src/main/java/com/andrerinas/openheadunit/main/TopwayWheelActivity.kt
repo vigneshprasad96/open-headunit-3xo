@@ -1,5 +1,7 @@
 package com.andrerinas.openheadunit.main
 
+import com.andrerinas.openheadunit.main.theme.UiTheme
+import com.andrerinas.openheadunit.main.nebula.NebulaHeader
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -56,10 +58,16 @@ class TopwayWheelActivity : BaseActivity() {
 
     private lateinit var status: TextView
     private lateinit var diag: TextView
-    private lateinit var toggle: MaterialButton
-    private lateinit var low: MaterialButton
-    private lateinit var high: MaterialButton
-    private lateinit var clear: MaterialButton
+    /** Material buttons in the plain look, text in Nebula's. */
+    private lateinit var toggle: TextView
+    private lateinit var low: TextView
+    private lateinit var high: TextView
+    private lateinit var clear: TextView
+
+    // Not live: learning ends when the screen is built again.
+    override val lookChange get() = LookChange.ON_RETURN
+    private var header: NebulaHeader? = null
+    private val nebula get() = header != null
     private lateinit var adapter: FunctionAdapter
 
     /** Nothing came back at all: find the TWUtil constructor this firmware delivers messages on. */
@@ -69,8 +77,9 @@ class TopwayWheelActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_topway_wheel)
-        findViewById<MaterialToolbar>(R.id.toolbar).setNavigationOnClickListener { finish() }
+        if (setLookContentView(R.layout.activity_nebula_wheel, R.layout.activity_topway_wheel))
+            header = NebulaHeader(findViewById(android.R.id.content), R.string.nb_wheel_title) { finish() }
+        else findViewById<MaterialToolbar>(R.id.toolbar).setNavigationOnClickListener { finish() }
 
         status = findViewById(R.id.topway_status)
         diag = findViewById(R.id.topway_diag)
@@ -80,7 +89,10 @@ class TopwayWheelActivity : BaseActivity() {
         clear = findViewById(R.id.topway_clear)
 
         adapter = FunctionAdapter()
-        findViewById<RecyclerView>(R.id.topway_functions).adapter = adapter
+        findViewById<RecyclerView>(R.id.topway_functions).apply {
+            if (nebula) layoutManager = androidx.recyclerview.widget.GridLayoutManager(this@TopwayWheelActivity, 3)
+            adapter = this@TopwayWheelActivity.adapter
+        }
 
         toggle.setOnClickListener {
             send(if (learning) TopwayWheel.END_LEARNING else TopwayWheel.START_LEARNING)
@@ -107,6 +119,7 @@ class TopwayWheelActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
+        header?.start()
         resumed = true
         variant = TwUtilChannel.workingCtor(this) ?: TwUtilChannel.CTOR_VARIANTS[0]
         if (!openChannel(variant)) return
@@ -119,6 +132,7 @@ class TopwayWheelActivity : BaseActivity() {
 
     override fun onPause() {
         resumed = false
+        header?.stop()
         // The stock app ends learning when it leaves the screen; a unit left learning would take the
         // next button pressed while driving as a new mapping. Sent whatever the screen believes,
         // since on a unit whose answers never arrive the screen cannot know.
@@ -258,7 +272,7 @@ class TopwayWheelActivity : BaseActivity() {
         }
         waitingFor = function
         send(TopwayWheel.learn(function.id))
-        status.text = getString(R.string.topway_wheel_status_waiting, function.label)
+        status.text = getString(if (nebula) R.string.nb_wheel_hold else R.string.topway_wheel_status_waiting, function.label)
         refresh()
     }
 
@@ -273,13 +287,19 @@ class TopwayWheelActivity : BaseActivity() {
     }
 
     private fun refresh() {
-        toggle.setText(if (learning) R.string.topway_wheel_end else R.string.topway_wheel_start)
+        toggle.setText(when {
+            !learning -> R.string.topway_wheel_start
+            nebula -> R.string.nb_wheel_finish
+            else -> R.string.topway_wheel_end
+        })
+        findViewById<View>(R.id.nb_wheel_hint)?.visibility = if (waitingFor != null) View.VISIBLE else View.GONE
         markSelected(low, impedance == TopwayWheel.Impedance.LOW)
         markSelected(high, impedance == TopwayWheel.Impedance.HIGH)
         adapter.notifyDataSetChanged()
     }
 
-    private fun markSelected(button: MaterialButton, selected: Boolean) {
+    private fun markSelected(button: TextView, selected: Boolean) {
+        if (button !is MaterialButton) { button.isSelected = selected; return }
         button.alpha = if (selected) 1f else 0.6f
         button.strokeWidth = if (selected) 6 else 2
     }
@@ -299,7 +319,7 @@ class TopwayWheelActivity : BaseActivity() {
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Row =
-            Row(LayoutInflater.from(parent.context).inflate(R.layout.item_keymap, parent, false))
+            Row(LayoutInflater.from(parent.context).inflate(if (nebula) R.layout.item_nebula_wheel else R.layout.item_keymap, parent, false))
 
         override fun onBindViewHolder(holder: Row, position: Int) {
             val function = TopwayWheel.FUNCTIONS[position]
@@ -310,7 +330,15 @@ class TopwayWheelActivity : BaseActivity() {
                 else -> getString(R.string.topway_wheel_not_learned) to android.R.color.darker_gray
             }
             holder.value.text = text
-            holder.value.setTextColor(ContextCompat.getColor(this@TopwayWheelActivity, color))
+            if (nebula) {
+                val waiting = waitingFor?.id == function.id
+                holder.itemView.setBackgroundResource(if (waiting) R.drawable.nb_card_wait else R.drawable.nb_card_26)
+                holder.value.setTextColor(UiTheme.color(this@TopwayWheelActivity, when {
+                    waiting -> R.attr.nbWait
+                    function.id in learned -> R.attr.nbOk
+                    else -> R.attr.nbMuted
+                }))
+            } else holder.value.setTextColor(ContextCompat.getColor(this@TopwayWheelActivity, color))
             holder.itemView.setOnClickListener { onFunctionTapped(function) }
         }
 

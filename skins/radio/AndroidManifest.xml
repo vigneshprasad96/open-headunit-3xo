@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A skin (Android's runtime resource overlay) for TopWay's Radio app: pictures only, no code. UnitSkins installs it. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.andrerinas.openheadunit.skin.radio"
+    android:versionCode="1" android:versionName="1">
+    <uses-sdk android:minSdkVersion="1" android:targetSdkVersion="27" />
+    <overlay android:targetPackage="com.tw.radio" android:priority="1" />
+    <application android:hasCode="false" android:label="Nebula skin: Radio" />
+</manifest>

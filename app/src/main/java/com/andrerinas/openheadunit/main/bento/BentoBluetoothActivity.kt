@@ -1,5 +1,9 @@
 package com.andrerinas.openheadunit.main.bento
 
+import com.andrerinas.openheadunit.utils.AppLog
+import com.shilapi.xcertplay.CarPlaySettings
+import com.andrerinas.openheadunit.carplay.CarPlayWireless
+import com.andrerinas.openheadunit.main.nebula.NebulaHeader
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -42,6 +46,10 @@ class BentoBluetoothActivity : BaseActivity() {
         }
     }
 
+
+    override val lookChange get() = LookChange.LIVE
+    /** Nebula's top bar; null in the other look. */
+    private var header: NebulaHeader? = null
     private lateinit var bridge: TopwayCallBridge
     private lateinit var music: TopwayMusicBridge
     private lateinit var carName: TextView
@@ -68,9 +76,28 @@ class BentoBluetoothActivity : BaseActivity() {
         }
     }
 
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private var inFront = false
+    /** 2.8.0: TopWay's page did not come up, so its Bluetooth app is opened itself, as the home's menu does. */
+    private val openWholeApp = Runnable {
+        if (!inFront) return@Runnable
+        AppLog.i("Bluetooth: TopWay's page did not open; opening its Bluetooth app")
+        runCatching {
+            startActivity(Intent().setComponent(android.content.ComponentName(TopwayBluetooth.PACKAGE, "${TopwayBluetooth.PACKAGE}.ATBluetoothActivity"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure { AppLog.w("Bluetooth: could not open TopWay's Bluetooth app: ${it.message}") }
+    }
+
+    private fun openPage(command: Int) {
+        bridge.linkCommand(command)
+        main.removeCallbacks(openWholeApp)
+        main.postDelayed(openWholeApp, 1_500L)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_bento_bluetooth)
+        if (setLookContentView(R.layout.activity_nebula_bluetooth, R.layout.activity_bento_bluetooth))
+            header = NebulaHeader(findViewById(android.R.id.content), R.string.bento_bt_title) { finish() }
         bridge = App.provide(this).topwayCallBridge
         music = TopwayMusicBridge(this)
 
@@ -89,12 +116,16 @@ class BentoBluetoothActivity : BaseActivity() {
             bridge.linkCommand(TopwayBluetooth.LINK_DISCONNECT)
             disconnect.postDelayed({ bridge.queryLink() }, 1_500)
         }
-        findViewById<View>(R.id.bt_tile_pair).setOnClickListener { bridge.linkCommand(TopwayBluetooth.LINK_OPEN_PAIRING) }
-        findViewById<View>(R.id.bt_tile_settings).setOnClickListener { bridge.linkCommand(TopwayBluetooth.LINK_OPEN_SETTINGS) }
+        findViewById<View>(R.id.bt_tile_pair).setOnClickListener { openPage(TopwayBluetooth.LINK_OPEN_PAIRING) }
+        findViewById<View>(R.id.nb_bt_pair)?.let { pair ->
+            pair.setOnClickListener { openPage(TopwayBluetooth.LINK_OPEN_PAIRING) }
+            BentoUi.addPressFeedback(pair)
+        }
+        findViewById<View>(R.id.bt_tile_settings).setOnClickListener { openPage(TopwayBluetooth.LINK_OPEN_SETTINGS) }
         findViewById<View>(R.id.bt_tile_phonebook).setOnClickListener {
             // com.tw.bt opens its phonebook only with a phone connected.
             if (bridge.moduleConnected) {
-                bridge.linkCommand(TopwayBluetooth.LINK_OPEN_PHONEBOOK)
+                openPage(TopwayBluetooth.LINK_OPEN_PHONEBOOK)
             } else {
                 ToastUtils.showToast(this, getString(R.string.bento_bt_not_connected_detail), Toast.LENGTH_SHORT, force = true)
             }
@@ -119,6 +150,8 @@ class BentoBluetoothActivity : BaseActivity() {
     override fun onResume() {
         super.onResume()
         TopwayForegroundKeeper.onResumed(TopwayForegroundKeeper.Screen.BLUETOOTH)
+        inFront = true
+        header?.start()
         bridge.queryLink()
         sendBroadcast(Intent(TopwayBluetooth.ACTION_CHECK_STATUS).setPackage(TopwayBluetooth.PACKAGE))
         render()
@@ -127,6 +160,9 @@ class BentoBluetoothActivity : BaseActivity() {
     override fun onPause() {
         super.onPause()
         TopwayForegroundKeeper.onPaused(TopwayForegroundKeeper.Screen.BLUETOOTH)
+        inFront = false
+        main.removeCallbacks(openWholeApp)
+        header?.stop()
     }
 
     override fun onDestroy() {
@@ -181,5 +217,27 @@ class BentoBluetoothActivity : BaseActivity() {
         val contacts = TopwayContacts.size
         phonebookDetail.text = if (contacts > 0) getString(R.string.bento_bt_phonebook_count, contacts)
             else getString(R.string.bento_bt_phonebook_empty)
+        if (header != null) renderNebula(connected, name, pin, contacts)
+    }
+
+    /** Nebula's words for the same facts: the phone by name, and a card that says so when there is none. */
+    private fun renderNebula(connected: Boolean, carName: String, pin: String, contacts: Int) {
+        if (connected) {
+            phoneState.text = if (CarPlayWireless.isCarPlayPhone(this, CarPlayWireless.carBluetoothPhone()))
+                CarPlaySettings.iphoneName(this).ifBlank { getString(R.string.nb_phone_connected) } else getString(R.string.nb_phone_connected)
+            phoneDetail.setText(R.string.nb_bt_detail)
+            musicTitle.text = BentoUi.songText(music.title).ifBlank { getString(R.string.bento_bt_play_in_car) }
+            musicArtist.text = BentoUi.songText(music.artist)
+        }
+        badge.alpha = 1f
+        fun show(id: Int, on: Boolean) { findViewById<View>(id).visibility = if (on) View.VISIBLE else View.GONE }
+        show(R.id.nb_bt_chip, connected)
+        show(R.id.nb_bt_pair, !connected && bridge.isAvailable)
+        show(R.id.nb_bt_song, connected)
+        show(R.id.nb_bt_no_song, !connected)
+        this.carName.visibility = View.VISIBLE
+        this.carName.text = listOf(carName, if (pin.isBlank()) "" else "PIN $pin").filter { it.isNotBlank() }.joinToString(" · ")
+            .ifBlank { getString(R.string.nb_bt_settings_detail) }
+        phonebookDetail.text = if (contacts > 0) getString(R.string.nb_bt_contacts, contacts) else getString(R.string.nb_bt_phonebook_detail)
     }
 }

@@ -1,5 +1,6 @@
 package com.andrerinas.openheadunit.main
 
+import com.andrerinas.openheadunit.main.theme.UiTheme
 import com.andrerinas.openheadunit.connection.wifi.modes.nativeaa.hct.HctServiceObserver
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
@@ -111,7 +112,10 @@ class SettingsFragment : Fragment() {
     private var preflightJob: Job? = null
     private lateinit var settingsRecyclerView: RecyclerView
     private lateinit var settingsAdapter: SettingsAdapter
-    private lateinit var toolbar: MaterialToolbar
+    /** The plain look's bar; null in Nebula, which has its own ([header]). */
+    private var toolbar: MaterialToolbar? = null
+    private var nebula = false
+    private var header: com.andrerinas.openheadunit.main.nebula.NebulaHeader? = null
     private var saveButton: MaterialButton? = null
     private var resetButton: MaterialButton? = null
 
@@ -343,6 +347,14 @@ class SettingsFragment : Fragment() {
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+        nebula = UiTheme.isNebula(requireContext())
+        if (nebula) try {
+            return inflater.inflate(R.layout.fragment_settings_nebula, container, false)
+        } catch (e: Throwable) {
+            // Settings must always open: it is also where another look is chosen.
+            nebula = false
+            AppLog.e("SettingsFragment: the Nebula screen could not be built, using the plain one: $e | ${generateSequence(e.cause) { it.cause }.lastOrNull()}")
+        }
         return inflater.inflate(R.layout.fragment_settings, container, false)
     }
 
@@ -364,9 +376,14 @@ class SettingsFragment : Fragment() {
         })
 
         toolbar = view.findViewById(R.id.toolbar)
-        settingsAdapter = SettingsAdapter()
+        settingsAdapter = SettingsAdapter(nebula)
         settingsRecyclerView = view.findViewById(R.id.settingsRecyclerView)
-        settingsRecyclerView.layoutManager = LinearLayoutManager(requireContext())
+        settingsRecyclerView.layoutManager = if (!nebula) LinearLayoutManager(requireContext())
+            else androidx.recyclerview.widget.GridLayoutManager(requireContext(), 2).apply {
+                spanSizeLookup = object : androidx.recyclerview.widget.GridLayoutManager.SpanSizeLookup() {
+                    override fun getSpanSize(position: Int) = if (settingsAdapter.isHalfWidth(position)) 1 else 2
+                }
+            }
         settingsRecyclerView.adapter = settingsAdapter
 
         setupTabsAndSearch(view)
@@ -480,7 +497,35 @@ class SettingsFragment : Fragment() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        header?.start()
+    }
+
+    override fun onStop() {
+        header?.stop()
+        super.onStop()
+    }
+
+    override fun onDestroyView() {
+        header = null
+        super.onDestroyView()
+    }
+
+    /** Nebula's bar: Back, Reset and (with something to save) Save, which the plain look keeps in its toolbar's menu. */
+    private fun setupNebulaBar(view: View) {
+        header = com.andrerinas.openheadunit.main.nebula.NebulaHeader(view, R.string.horizon_settings) { handleBackPress() }
+        resetButton = view.findViewById(R.id.reset_button_widget)
+        resetButton?.contentDescription = getString(R.string.reset_settings)
+        resetButton?.setOnClickListener { startResetSettings() }
+        saveButton = view.findViewById(R.id.save_button_widget)
+        saveButton?.setOnClickListener { saveSettings() }
+        updateSaveButtonState()
+    }
+
     private fun setupToolbar() {
+        if (nebula) { setupNebulaBar(requireView()); return }
+        val toolbar = toolbar ?: return
         toolbar.setNavigationOnClickListener {
             handleBackPress()
         }
@@ -537,6 +582,7 @@ class SettingsFragment : Fragment() {
 
     private fun updateSaveButtonState() {
         saveButton?.isEnabled = hasChanges
+        if (nebula) saveButton?.visibility = if (hasChanges) View.VISIBLE else View.GONE
         saveButton?.text = if (requiresRestart) getString(R.string.save_and_restart) else getString(R.string.save)
     }
 
@@ -3074,6 +3120,7 @@ class SettingsFragment : Fragment() {
         }
 
         settingsTabGroup?.check(if (settings.isAdvancedSettingsActive) R.id.tabAdvanced else R.id.tabBasic)
+        setupRail(view, sectionGroup)
         // The tab is a view choice and saves at once, so it never counts as an unsaved change.
         settingsTabGroup?.addOnButtonCheckedListener { _, checkedId, isChecked ->
             if (!isChecked) return@addOnButtonCheckedListener
@@ -3133,12 +3180,63 @@ class SettingsFragment : Fragment() {
         view?.let { hideKeyboard(it) }
     }
 
+    /** Nebula's rail shows which section and tier the (unseen) toggle groups hold. */
+    private fun paintRail() {
+        val view = view?.takeIf { nebula } ?: return
+        view.findViewById<View>(R.id.nb_tab_carplay).isSelected = carPlaySection
+        view.findViewById<View>(R.id.nb_tab_themes).isSelected = themesSection
+        val androidAuto = !carPlaySection && !themesSection
+        view.findViewById<View>(R.id.nb_tab_android_auto).isSelected = androidAuto
+        // CarPlay and Themes have no tiers, and a search spans both.
+        view.findViewById<View>(R.id.nb_tiers).apply {
+            visibility = if (androidAuto) View.VISIBLE else View.INVISIBLE
+            alpha = if (searchQuery.isBlank()) 1f else 0.4f
+        }
+        view.findViewById<View>(R.id.nb_tier_basic).isSelected = !settings.isAdvancedSettingsActive
+        view.findViewById<View>(R.id.nb_tier_advanced).isSelected = settings.isAdvancedSettingsActive
+        view.findViewById<View>(R.id.nb_search_clear).visibility = if (searchQuery.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun setupRail(view: View, sections: com.google.android.material.button.MaterialButtonToggleGroup?) {
+        if (!nebula) return
+        mapOf(R.id.nb_tab_carplay to R.id.sectionCarPlay, R.id.nb_tab_android_auto to R.id.sectionAndroidAuto,
+            R.id.nb_tab_themes to R.id.sectionThemes).forEach { (row, section) ->
+            view.findViewById<View>(row).setOnClickListener { sections?.check(section) }
+        }
+        mapOf(R.id.nb_tier_basic to R.id.tabBasic, R.id.nb_tier_advanced to R.id.tabAdvanced).forEach { (pill, tab) ->
+            view.findViewById<View>(pill).setOnClickListener { settingsTabGroup?.check(tab) }
+        }
+        view.findViewById<View>(R.id.nb_search_clear).setOnClickListener {
+            searchInput?.setText("")
+            searchInput?.clearFocus()
+            hideKeyboard(view)
+        }
+        view.findViewById<View>(R.id.nb_search).setOnClickListener {
+            searchInput?.requestFocus()
+            (requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
+                ?.showSoftInput(searchInput, 0)
+        }
+    }
+
+    /**
+     * Nebula has its own Settings layout, so choosing it, or leaving it, builds the screen again at once.
+     * With unsaved changes it waits for the next visit: nothing the driver typed is thrown away.
+     */
+    private fun followTheme(): Boolean {
+        val activity = activity ?: return false
+        if (UiTheme.isNebula(activity) == nebula || hasChanges) return false
+        activity.intent?.putExtra(SettingsActivity.EXTRA_SECTION, SettingsActivity.SECTION_THEMES)
+        activity.recreate()
+        return true
+    }
+
     private fun renderSettings(scrollState: android.os.Parcelable? = null) {
+        paintRail()
         if (themesSection) {
             // Themes have no tiers either; a choice saves at once.
             settingsTabGroup?.visibility = View.INVISIBLE
             val rows = com.andrerinas.openheadunit.main.settings.ThemesSettingsSection(requireContext()) {
-                if (isAdded && themesSection) renderSettings(settingsRecyclerView.layoutManager?.onSaveInstanceState())
+                if (isAdded && themesSection && !followTheme()) renderSettings(settingsRecyclerView.layoutManager?.onSaveInstanceState())
             }.items()
             settingsAdapter.submitList(filterCarPlay(rows)) {
                 scrollState?.let { settingsRecyclerView.layoutManager?.onRestoreInstanceState(it) }

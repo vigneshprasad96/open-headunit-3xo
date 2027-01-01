@@ -170,6 +170,9 @@ class AirPlaySession(
 
     fun syncedNtp(): BigInteger = ntp.syncedNtp()
 
+    /** Waits briefly for the iPhone's clock, which music is anchored on; see [NtpClock.awaitSync]. */
+    fun awaitClock(timeoutMs: Long): Boolean = ntp.awaitSync(timeoutMs)
+
     internal fun logDebug(message: String) = debugLog(message)
 
     internal fun videoFrameRendered() {
@@ -979,6 +982,7 @@ class AirPlaySession(
     }
 
     private fun openTiming(peerPort: Int): Int {
+        ntp.onFirstSync = { ms -> debugLog("airplay clock: in step with the iPhone after $ms ms") }
         val port = ntp.listen()
         if (peerPort > 0) peerAddress?.let { ntp.start(it, peerPort) }
         return port

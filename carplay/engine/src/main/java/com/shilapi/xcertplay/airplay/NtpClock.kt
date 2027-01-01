@@ -35,6 +35,19 @@ class NtpClock : Closeable {
     private var pickOffset = 0.0
     private var pendingT1: BigInteger? = null
     private var synced = false
+    private val firstSync = java.util.concurrent.CountDownLatch(1)
+
+    /** Called once, off the main thread, with how long the first sync took. */
+    @Volatile var onFirstSync: ((Long) -> Unit)? = null
+    @Volatile private var startedNs = 0L
+
+    /** Waits for the phone's clock; false when it is still unknown after [timeoutMs]. */
+    fun awaitSync(timeoutMs: Long): Boolean = try {
+        firstSync.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+    } catch (_: InterruptedException) {
+        Thread.currentThread().interrupt()
+        false
+    }
 
     fun listen(): Int {
         check(!running.getAndSet(true)) { "NtpClock is already running" }
@@ -49,6 +62,7 @@ class NtpClock : Closeable {
     fun start(peerAddress: InetAddress, port: Int) {
         require(port > 0) { "timing port must be positive" }
         peer = InetSocketAddress(peerAddress, port)
+        startedNs = System.nanoTime()
         sender = Thread(::runSender, "airplay-ntp-tx").apply { isDaemon = true; start() }
     }
 
@@ -68,10 +82,13 @@ class NtpClock : Closeable {
     }
 
     private fun runSender() {
+        var sent = 0
         while (running.get()) {
             try {
                 sendRequest()
-                Thread.sleep(REQUEST_INTERVAL_MS)
+                // Quick at first: music can start within a second, and is anchored on this clock.
+                val quick = firstSync.count > 0 && sent++ < QUICK_REQUESTS
+                Thread.sleep(if (quick) QUICK_INTERVAL_MS else REQUEST_INTERVAL_MS)
             } catch (_: InterruptedException) {
                 return
             } catch (_: Exception) {
@@ -176,6 +193,10 @@ class NtpClock : Closeable {
             delayIndex = 0
             pendingT1 = null
             synced = true
+            if (firstSync.count > 0) {
+                firstSync.countDown()
+                onFirstSync?.invoke((System.nanoTime() - startedNs) / 1_000_000L)
+            }
         }
     }
 
@@ -189,6 +210,8 @@ class NtpClock : Closeable {
         const val NTP_RECEIVE_OFFSET = 16
         const val NTP_TRANSMIT_OFFSET = 24
         const val REQUEST_INTERVAL_MS = 1_000L
+        const val QUICK_INTERVAL_MS = 250L
+        const val QUICK_REQUESTS = 12
         const val RECEIVE_BUFFER_BYTES = 2_048
         const val STEP_THRESHOLD_SEC = 0.128
         const val SLEW_GAIN = 1.0 / 8.0

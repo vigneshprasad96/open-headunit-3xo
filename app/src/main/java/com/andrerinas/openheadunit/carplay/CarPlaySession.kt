@@ -245,6 +245,7 @@ object CarPlaySession {
         }
         com.shilapi.xcertplay.OpenHeadunitFlags.onPromptTrackBuilt = { track -> FmWithCarPlay.keepPromptOverRadio(track) }
         OpenHeadunitBridge.onSessionChanged = { running ->
+            if (running) releaseDummyVpn(app)
             FmWithCarPlay.onSessionChanged(app, running)
             when {
                 !running -> {
@@ -284,6 +285,18 @@ object CarPlaySession {
                 }
             }
         }
+    }
+
+    /**
+     * Self Mode's dummy VPN routes all of this app's IPv4 nowhere. TCP connections the iPhone opens survive
+     * it, but not the clock's UDP packets: the iPhone was then told to play music at a time that never came,
+     * and it stalled until the VPN's two-minute limit (logs of 2026-12-27 to 31).
+     */
+    private fun releaseDummyVpn(app: Context) {
+        val vpn = com.andrerinas.openheadunit.utils.VpnControl
+        if (!vpn.isSelfModeRunning()) return
+        AppLog.w("CarPlay: Self Mode's dummy VPN is up; closing it, it blocks CarPlay's clock")
+        vpn.stopVpn(app)
     }
 
     /** A wireless session's picture is up: the car joins in. Nothing for USB, which joined at its connection. */

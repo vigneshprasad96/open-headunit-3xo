@@ -471,7 +471,10 @@ class HomeFragment : Fragment() {
                         }
                     }
                     Settings.AUTO_CONNECT_SELF_MODE -> {
-                        if ((appSettings.autoStartSelfMode || forceSelfModeLaunch) && !hasAutoStarted && !commManager.isConnected) {
+                        if (!forceSelfModeLaunch && appSettings.autoStartSelfMode && carPlayTakesTheStart()) {
+                            // 2.7.5: its dummy VPN swallowed CarPlay's clock, so music stalled for two minutes.
+                            AppLog.i("HomeFragment: not auto-starting Self Mode: wireless CarPlay is set up")
+                        } else if ((appSettings.autoStartSelfMode || forceSelfModeLaunch) && !hasAutoStarted && !commManager.isConnected) {
                             hasAutoStarted = true
                             forceSelfModeLaunch = false // Reset once processed
                             (requireActivity() as? MainActivity)?.beginAutoConnect(
@@ -538,13 +541,16 @@ class HomeFragment : Fragment() {
                 Settings.AUTO_CONNECT_LAST_SESSION ->
                     if (appSettings.autoConnectLastSession && !hasAttemptedAutoConnect) HomeUiHelper.lastConnection(appSettings) else null
                 Settings.AUTO_CONNECT_SELF_MODE ->
-                    if (appSettings.autoStartSelfMode && !hasAutoStarted) HomePrimaryPolicy.Connection.SELF else null
+                    if (appSettings.autoStartSelfMode && !hasAutoStarted && !carPlayTakesTheStart()) HomePrimaryPolicy.Connection.SELF else null
                 Settings.AUTO_CONNECT_SINGLE_USB ->
                     if (appSettings.autoConnectSingleUsbDevice && !hasAttemptedSingleUsbAutoConnect) HomePrimaryPolicy.Connection.USB else null
                 else -> null
             }
         }
     }
+
+    private fun carPlayTakesTheStart(): Boolean =
+        context?.let { com.andrerinas.openheadunit.carplay.CarPlayWireless.configured(it) } == true
 
     private fun cancelAutoConnectCountdown() {
         autoConnectCancelled = true

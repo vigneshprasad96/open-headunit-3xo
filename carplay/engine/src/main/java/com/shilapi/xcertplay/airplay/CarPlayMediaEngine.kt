@@ -412,7 +412,12 @@ class CarPlayMediaEngine(
         }
         return when (method) {
             "SETRATE", "SETRATEANCHORTIME" -> {
-                if (rate == null || rate !in 0..1) null else buffered.setRate(rtpTime, rate, session.syncedNtp())
+                if (rate == null || rate !in 0..1) null else {
+                    if (rate == 1 && !session.awaitClock(CLOCK_WAIT_MS)) {
+                        session.logDebug("airplay clock: NOT in step with the iPhone as music starts; it may stall")
+                    }
+                    buffered.setRate(rtpTime, rate, session.syncedNtp())
+                }
             }
             "GETANCHOR" -> buffered.anchor()
             "FLUSHBUFFERED" -> {
@@ -735,6 +740,9 @@ class CarPlayMediaEngine(
         type == STREAM_TYPE_MAIN_SCREEN || type == STREAM_TYPE_ALT_SCREEN
 
     internal companion object {
+        /** How long a start of music waits for the iPhone's clock; it normally syncs well before. */
+        private const val CLOCK_WAIT_MS = 1_500L
+
         /**
          * Calls and Siri always record. App audio ("default", e.g. a WhatsApp voice note) also carries
          * guidance prompts, so it records only when the iPhone asks for input: an explicit `input` flag,

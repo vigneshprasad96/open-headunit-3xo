@@ -7,6 +7,7 @@ import android.os.SystemClock
 import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.aap.AapService
 import com.andrerinas.openheadunit.aap.AapService.Companion.scanningState
+import com.andrerinas.openheadunit.carplay.CarPlaySession
 import com.andrerinas.openheadunit.connection.ConnectionStage
 import com.andrerinas.openheadunit.connection.ConnectionStageTracker
 import com.andrerinas.openheadunit.connection.HeldServerSocket
@@ -195,6 +196,12 @@ class WifiLauncherSharedServices(val service: AapService) {
         if (wirelessServer == null && !oneShot)
             return
 
+        // 2.8.3: not over CarPlay's own Wi-Fi. A single sweep somebody asked for still runs.
+        if (!oneShot && CarPlaySession.holdsAndroidAutoSearch()) {
+            searchAfterCarPlay()
+            return
+        }
+
         scanningState.value = true
 
         // [BUG_FIX] Reused rather than rebuilt. This used to stop the old instance and replace it,
@@ -297,7 +304,24 @@ class WifiLauncherSharedServices(val service: AapService) {
         localDiscovery?.startScan(oneShot)
     }
 
+    /** The search waiting for CarPlay; one at a time, however often a start is asked for meanwhile. */
+    private var heldSearch: Job? = null
+
+    private fun searchAfterCarPlay() {
+        if (heldSearch?.isActive == true) return
+        val since = SystemClock.elapsedRealtime()
+        AppLog.i("AapService: Android Auto search paused while CarPlay connects or runs")
+        heldSearch = service.serviceScope.launch {
+            while (CarPlaySession.holdsAndroidAutoSearch()) delay(CARPLAY_RECHECK_MS)
+            AppLog.i("AapService: Android Auto search goes on after ${(SystemClock.elapsedRealtime() - since) / 1000} s")
+            heldSearch = null
+            startLocalDiscovery()
+        }
+    }
+
     private fun stopLocalDiscovery() {
+        heldSearch?.cancel()
+        heldSearch = null
         if (localDiscovery == null)
             return
 
@@ -306,5 +330,10 @@ class WifiLauncherSharedServices(val service: AapService) {
         localDiscovery?.stop()
         localDiscovery = null
         HeldServerSocket.discardAll()
+    }
+
+    private companion object {
+        /** How soon after CarPlay the search goes on. */
+        const val CARPLAY_RECHECK_MS = 5_000L
     }
 }

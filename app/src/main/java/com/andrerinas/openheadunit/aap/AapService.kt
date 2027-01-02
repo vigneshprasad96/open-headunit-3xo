@@ -36,6 +36,7 @@ import com.andrerinas.openheadunit.device.DeviceSpecificHeadUnitSettings
 import com.andrerinas.openheadunit.app.AccPowerState
 import com.andrerinas.openheadunit.app.ActivityLaunchPolicy
 import com.andrerinas.openheadunit.app.BootCompleteReceiver
+import com.andrerinas.openheadunit.app.BootWakeLockPolicy
 import com.andrerinas.openheadunit.app.BootLoopPolicy
 import com.andrerinas.openheadunit.app.BtAutoDisconnectArm
 import com.andrerinas.openheadunit.app.BtAutoDisconnectPolicy
@@ -746,6 +747,10 @@ class AapService : Service() {
     private val wakeDetectReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val action = intent.action ?: return
+
+            if (BootWakeLockPolicy.shouldReleaseOnWakeDetect(action, ACC_OFF_ACTIONS)) {
+                releaseBootWakeLock(reason = action)
+            }
 
             when (action) {
                 Intent.ACTION_SCREEN_OFF -> {
@@ -2395,6 +2400,11 @@ class AapService : Service() {
             delay(500)
             // The projection may have connected during the debounce delay.
             if (isDestroying || isSessionUp()) return@launch
+            // The iPhone joining the hotspot for CarPlay: the search waits, and goes on after it.
+            if (com.andrerinas.openheadunit.carplay.CarPlaySession.holdsAndroidAutoSearch()) {
+                wifiLauncherManager.startDiscovery()
+                return@launch
+            }
 
             when (wifiLauncherManager.forceStartDiscoveryScan()) {
                 false -> {
@@ -3016,16 +3026,21 @@ class AapService : Service() {
         }
     }
 
-    private fun releaseBootWakeLock() {
+    private fun releaseBootWakeLock(reason: String? = null) {
         if (bootWakeLock?.isHeld == true) {
             bootWakeLock?.release()
-            AppLog.i("Boot WakeLock released")
+            val suffix = if (reason != null) " ($reason)" else ""
+            AppLog.i("Boot WakeLock released$suffix")
         }
         bootWakeLock = null
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         AppLog.i("AapService: onTaskRemoved — attempting restart")
+        // TopWay sends none of the switch-off broadcasts above; closing every screen is all it does (2.8.3).
+        if (com.andrerinas.openheadunit.connection.carkey.topway.TwUtilChannel.available) {
+            releaseBootWakeLock(reason = "TopWay closed the screens")
+        }
         try {
             val restartIntent = Intent(this, AapService::class.java)
             ServiceStarts.start(this, restartIntent)

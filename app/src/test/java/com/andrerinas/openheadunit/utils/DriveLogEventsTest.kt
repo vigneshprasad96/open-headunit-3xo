@@ -24,6 +24,11 @@ class DriveLogEventsTest {
             "UnitSkins: com.tw.radio on: ON; the unit answered: Success",
             "Bluetooth: asked TopWay for its page 3",
             "I Choreographer: Skipped 45 frames!  The application may be doing too much work on its main thread.",
+            "AapService: Android Auto search paused while CarPlay connects or runs",
+            "AapService: Android Auto search goes on after 4021 s",
+            "WifiJoinLog: link, a CarPlay attempt ended before the picture: signal=-71 dBm, tx retries=212",
+            "Boot WakeLock released (TopWay closed the screens)",
+            "AapService: onTaskRemoved — attempting restart",
         )) assertTrue(line, events.containsMatchIn(line))
     }
 

@@ -64,10 +64,12 @@ class MusicOnConnectPolicy(private val joinedAt: Long) {
 
         /**
          * Whether a connection made at [now] should start music: always on the first one after the unit
-         * starts ([lastEnd] null); after a short dropout only when music played until it.
+         * starts ([lastEnd] null); after a short dropout only when music played until it, or when the
+         * connection before went before its own start of the music was settled ([unfinished], 2.8.3: on
+         * 2027-01-02 a connection of 10 s used up the drive's only start, and the next hour stayed silent).
          */
-        fun wanted(now: Long, lastEnd: Long?, lastPlaying: Long?): Boolean {
-            if (lastEnd == null || now - lastEnd > SAME_DRIVE_MS) return true
+        fun wanted(now: Long, lastEnd: Long?, lastPlaying: Long?, unfinished: Boolean = false): Boolean {
+            if (unfinished || lastEnd == null || now - lastEnd > SAME_DRIVE_MS) return true
             return lastPlaying != null && lastEnd - lastPlaying <= PLAYED_UNTIL_END_MS
         }
     }

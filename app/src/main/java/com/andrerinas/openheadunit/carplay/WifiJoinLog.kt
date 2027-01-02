@@ -25,7 +25,23 @@ object WifiJoinLog {
     }
 
     /** A session started: what led up to it. */
-    fun sessionStarted(context: Context) = capture(context.applicationContext, "when the CarPlay session started")
+    fun sessionStarted(context: Context) {
+        capture(context.applicationContext, "when the CarPlay session started")
+        linkQuality(context.applicationContext, "the CarPlay session started")
+    }
+
+    /**
+     * 2.8.3: how well the phone on the hotspot is heard (signal, resends, speed). On 2027-01-02 four attempts
+     * ended after about 10 s with hardly a packet from the iPhone, and nothing in the log said why.
+     */
+    fun linkQuality(context: Context, why: String) {
+        Thread({
+            val out = runCatching {
+                RootAccess.shellCommand(context, "iw dev wlan0 station dump 2>&1 | head -60")
+            }.getOrNull()
+            AppLog.i("WifiJoinLog: link, $why: ${WifiLinkLine.of(out)}")
+        }, "oh-wifi-link-log").apply { isDaemon = true }.start()
+    }
 
     fun capture(context: Context, why: String) {
         Thread({

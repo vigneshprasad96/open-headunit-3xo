@@ -41,7 +41,9 @@ object DriveLog {
         "Connecting screen|FM with CarPlay|TopwayRadio|DriveLog|LogExport|[Hh]otspot|[Rr]etry|FATAL EXCEPTION|Fatal signal|" +
         // 2.8.1: the music fix, the Nebula screens, the radio on the home and the skin.
         "airplay clock|Music on connect|VpnControl|Self Mode's dummy VPN|Screen: |NebulaHome|could not be built|" +
-        "HorizonLook|TwUtilChannel|UnitSkins|Bluetooth: |Now Playing: |Skipped [0-9]+ frames"
+        "HorizonLook|TwUtilChannel|UnitSkins|Bluetooth: |Now Playing: |Skipped [0-9]+ frames|" +
+        // 2.8.3: the Android Auto search waiting for CarPlay, and letting go at switch-off.
+        "Android Auto search|WakeLock|onTaskRemoved"
 
     @Volatile private var process: java.lang.Process? = null
     private val extra = ArrayList<java.lang.Process>()

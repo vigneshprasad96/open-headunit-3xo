@@ -18,6 +18,8 @@ object MusicOnConnect {
     private var joinedAt = 0L
     private var lastEnd: Long? = null
     private var lastPlaying: Long? = null
+    /** The last connection went while Play could still have been pressed for it. */
+    private var unfinished = false
 
     fun enabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, true)
@@ -31,11 +33,12 @@ object MusicOnConnect {
         running = true
         joinedAt = SystemClock.elapsedRealtime()
         val on = enabled(context)
-        val wanted = MusicOnConnectPolicy.wanted(joinedAt, lastEnd, lastPlaying)
+        val wanted = MusicOnConnectPolicy.wanted(joinedAt, lastEnd, lastPlaying, unfinished)
         policy = if (on && wanted) MusicOnConnectPolicy(joinedAt) else null
         lastPlaying = null
         AppLog.i("Music on connect: ${if (policy != null) "watching" else "not starting music"} " +
-            "(setting=$on, first connection or music played before=$wanted)")
+            "(setting=$on, first connection or music played before=$wanted, the last one was cut short=$unfinished)")
+        unfinished = false
         main.post(tick)
     }
 
@@ -44,8 +47,11 @@ object MusicOnConnect {
         if (!running) return
         running = false
         main.removeCallbacks(tick)
+        unfinished = policy?.done == false
         policy = null
         lastEnd = SystemClock.elapsedRealtime()
+        if (unfinished) AppLog.i("Music on connect: CarPlay went after ${SystemClock.elapsedRealtime() - joinedAt} ms, " +
+            "before the music was settled; the next connection starts it")
     }
 
     /** The wheel's play/pause went to the iPhone. */

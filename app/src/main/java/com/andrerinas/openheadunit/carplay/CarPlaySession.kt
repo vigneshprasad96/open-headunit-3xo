@@ -177,6 +177,19 @@ object CarPlaySession {
      */
     val active: StateFlow<Boolean> = _active.asStateFlow()
 
+    private val searchHold = AndroidAutoSearchHold()
+
+    /** The search for an Android Auto phone waits: CarPlay runs, or is connecting. Any thread. */
+    fun holdsAndroidAutoSearch(): Boolean = searchHold.held(android.os.SystemClock.elapsedRealtime())
+
+    private fun setActive(on: Boolean) {
+        _active.value = on
+        searchHold.projection(android.os.SystemClock.elapsedRealtime(), on)
+    }
+
+    /** A wireless attempt is under way and the iPhone has not projected in it. Main thread. */
+    private var attemptWithoutPicture = false
+
     /** The car joined a wireless session (at its picture), so the picture's end ends it too. Main thread. */
     private var joinedWireless = false
 
@@ -245,6 +258,13 @@ object CarPlaySession {
         com.shilapi.xcertplay.OpenHeadunitFlags.onPromptTrackBuilt = { track -> FmWithCarPlay.keepPromptOverRadio(track) }
         OpenHeadunitBridge.onSessionChanged = { running ->
             if (running) releaseDummyVpn(app)
+            searchHold.connection(android.os.SystemClock.elapsedRealtime(), running)
+            if (running) {
+                attemptWithoutPicture = OpenHeadunitBridge.sessionWireless()
+            } else if (attemptWithoutPicture) {
+                attemptWithoutPicture = false
+                WifiJoinLog.linkQuality(app, "a CarPlay attempt ended before the picture")
+            }
             FmWithCarPlay.onSessionChanged(app, running)
             when {
                 !running -> {
@@ -252,7 +272,7 @@ object CarPlaySession {
                         AppLog.i("CarPlay: session ended")
                         CarPlayWireless.onSessionEnded()
                     }
-                    _active.value = false
+                    setActive(false)
                     CarPlayTopwayKeys.onSessionChanged(false)
                     carLeaves(bluetooth)
                 }
@@ -264,7 +284,7 @@ object CarPlaySession {
                 else -> {
                     // USB, as before: the car joins in with the connection.
                     if (!_active.value) AppLog.i("CarPlay: session started")
-                    _active.value = true
+                    setActive(true)
                     CarPlayTopwayKeys.onSessionChanged(true)
                     carJoins(app, bluetooth, wireless = false)
                 }
@@ -279,7 +299,7 @@ object CarPlaySession {
                 if (joinedWireless) {
                     AppLog.i("CarPlay: session ended (wireless: the iPhone stopped projecting)")
                     CarPlayWireless.onSessionEnded()
-                    _active.value = false
+                    setActive(false)
                     carLeaves(bluetooth)
                 }
             }
@@ -302,7 +322,8 @@ object CarPlaySession {
     private fun wirelessProjects(app: Context, bluetooth: TopwayCallBridge) {
         if (_active.value || !OpenHeadunitBridge.sessionWireless()) return
         AppLog.i("CarPlay: session started (wireless: the iPhone projects)")
-        _active.value = true
+        setActive(true)
+        attemptWithoutPicture = false
         carJoins(app, bluetooth, wireless = true)
     }
 

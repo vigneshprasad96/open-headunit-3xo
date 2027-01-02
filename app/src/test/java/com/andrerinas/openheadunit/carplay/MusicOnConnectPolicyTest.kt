@@ -67,11 +67,25 @@ class MusicOnConnectPolicyTest {
     }
 
     @Test fun aDropoutKeepsPausedMusicPaused() {
-        val w = MusicOnConnectPolicy.Companion::wanted
+        val w = { now: Long, lastEnd: Long?, lastPlaying: Long? -> MusicOnConnectPolicy.wanted(now, lastEnd, lastPlaying) }
         assertTrue("first connection", w(1_000, null, null))
         assertFalse("paused before the dropout", w(100_000, 80_000, 20_000))
         assertFalse("never played", w(100_000, 80_000, null))
         assertTrue("played until the dropout", w(100_000, 80_000, 78_000))
         assertTrue("a new drive", w(80_000 + MusicOnConnectPolicy.SAME_DRIVE_MS + 1, 80_000, 20_000))
+    }
+
+    /** 2027-01-02 16:46: a connection of 10 s, then the one that lasted the drive. */
+    @Test fun aConnectionCutShortLeavesTheStartToTheNextOne() {
+        run(10_500)
+        assertEquals(3, p.presses)
+        assertFalse("cut short before it gave up", p.done)
+        assertTrue(MusicOnConnectPolicy.wanted(36_000, 10_900, null, unfinished = !p.done))
+    }
+
+    @Test fun aSettledConnectionDoesNotStartMusicAgain() {
+        run(60_000)
+        assertTrue(p.done)
+        assertFalse(MusicOnConnectPolicy.wanted(100_000, 80_000, null, unfinished = !p.done))
     }
 }
